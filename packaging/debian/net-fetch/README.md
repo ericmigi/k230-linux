@@ -1,10 +1,17 @@
 # Sending an HTTPS result to PebbleOS
 
-The Debian image installs `/usr/local/libexec/cyberdeck-net-fetch` and enables
-`cyberdeck-net-fetch.service`. Boot skips the unit until
-`/etc/cyberdeck/net-fetch.conf` exists. Connect Wi-Fi using NetworkManager and
-enable the native UART package version 0.1+native.3-1 or later with its
-net-result socket.
+On the development test card, install the client and unit from this directory:
+
+```sh
+install -Dm755 cyberdeck-net-fetch /usr/local/libexec/cyberdeck-net-fetch
+install -Dm644 cyberdeck-net-fetch.service /etc/systemd/system/cyberdeck-net-fetch.service
+systemctl daemon-reload
+systemctl enable cyberdeck-net-fetch.service
+```
+
+The bench needs Python 3, the Debian CA bundle, iputils-ping, Wi-Fi and the
+native UART package version 0.1+native.3-1 or later with its result socket.
+Use a normal development firmware build with application receipt support.
 
 For a single request, run as root:
 

@@ -171,7 +171,7 @@ APT_PREFERENCES
 chroot "$ROOTFS" apt-get -o APT::Update::Error-Mode=any -o Acquire::Check-Valid-Until=true update
 DEBIAN_FRONTEND=noninteractive chroot "$ROOTFS" apt-get -y --no-install-recommends install \
     cyberdeck-service k230-status-ready k230-sharp-drm k230-kernel-abi \
-    network-manager kbd default-jre-headless python3 ca-certificates iputils-ping
+    network-manager kbd default-jre-headless
 chroot "$ROOTFS" systemctl disable \
     systemd-networkd.service systemd-networkd-wait-online.service systemd-networkd.socket \
     wpa_supplicant.service
@@ -190,11 +190,6 @@ SELFTEST=$(realpath "$(dirname "$0")/../factory-selftest")
     install -D -o root -g root -m "$(stat -c %a "$SELFTEST/$f")" "$SELFTEST/$f" "$ROOTFS/${f#./}"
 done
 chroot "$ROOTFS" systemctl enable cyberdeck-selftest.service
-NET_FETCH=$(realpath "$(dirname "$0")/../net-fetch")
-install -D -m 0755 "$NET_FETCH/cyberdeck-net-fetch" "$ROOTFS/usr/local/libexec/cyberdeck-net-fetch"
-install -D -m 0644 "$NET_FETCH/cyberdeck-net-fetch.service" \
-    "$ROOTFS/usr/lib/systemd/system/cyberdeck-net-fetch.service"
-chroot "$ROOTFS" systemctl enable cyberdeck-net-fetch.service
 chroot "$ROOTFS" dpkg-query -W -f='${Package} ${Version} ${Architecture}\n' \
     cyberdeck-service k230-status-ready k230-sharp-drm k230-kernel-abi \
     network-manager kbd default-jre-headless
