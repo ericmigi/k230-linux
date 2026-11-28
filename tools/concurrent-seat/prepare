@@ -1,0 +1,100 @@
+#!/bin/sh
+set -eu
+lib=/usr/local/libexec/k230-seat
+api_mount() {
+    dir=$1 fs=$2 opts=$3
+    if [ "$(stat -f -c %T "$dir")" != "$4" ]; then
+        mount -t "$fs" -o "$opts" "$fs" "$dir"
+    fi
+    test "$(stat -f -c %T "$dir")" = "$4"
+}
+api_mount /proc proc nosuid,nodev,noexec proc
+api_mount /sys sysfs nosuid,nodev,noexec sysfs
+case " $(cat /proc/cmdline) " in
+    *' single '*|*' rescue '*|*' emergency '*|*' 1 '*|*' s '*|*' S '*|*' systemd.unit='*|*' systemd.mask='*|*' systemd.run='*) exit 0 ;;
+esac
+[ ! -e /etc/cyberdeck/factory-selftest ]
+[ ! -e /etc/nologin ]
+[ -x /usr/lib/cyberdeck-service-native/cyberdeck_daemon ]
+[ -L /etc/systemd/system/cyberdeck-service.service.d/90-native-uart.conf ]
+[ "$(readlink -f /etc/systemd/system/cyberdeck-service.service.d/90-native-uart.conf)" = /usr/share/cyberdeck-service-native/native-uart.conf ]
+[ -d /var/lib/cyberdeck-service ]
+sha256sum --status --strict -c "$lib/policy.sha256"
+# Only the known native executor and package units are supported. The stock
+# generator may still adjust scheduling, with the usual services and bindings.
+for name in getty@tty1.service getty@.service cyberdeck-service.service; do
+    for base in /etc/systemd/system /usr/local/lib/systemd/system /usr/lib/systemd/system; do
+        if [ "$base" != /usr/lib/systemd/system ] || [ "$name" = getty@tty1.service ]; then
+            [ ! -e "$base/$name" ] && [ ! -L "$base/$name" ] || exit 0
+        fi
+        for path in "$base/$name.d/"*.conf; do
+            [ -e "$path" ] || continue
+            case "$path" in /etc/systemd/system/cyberdeck-service.service.d/90-native-uart.conf)
+                cmp -s "$path" "$lib/native-uart.conf" ;;
+            *) exit 0 ;; esac
+        done
+    done
+done
+[ -L /etc/systemd/system/getty.target.wants/getty@tty1.service ]
+[ -L /etc/systemd/system/multi-user.target.wants/cyberdeck-service.service ]
+[ "$(readlink -f /etc/systemd/system/getty.target.wants/getty@tty1.service)" = /usr/lib/systemd/system/getty@.service ]
+[ "$(readlink -f /etc/systemd/system/multi-user.target.wants/cyberdeck-service.service)" = /usr/lib/systemd/system/cyberdeck-service.service ]
+default=/usr/lib/systemd/system/default.target
+for base in /usr/local/lib/systemd/system /etc/systemd/system; do
+    [ ! -L "$base/default.target" ] && [ ! -e "$base/default.target" ] || default=$base/default.target
+    for name in graphical.target multi-user.target getty.target systemd-user-sessions.service; do
+        [ ! -e "$base/$name" ] && [ ! -L "$base/$name" ] || exit 0
+    done
+done
+case "$(readlink -f "$default")" in
+    /usr/lib/systemd/system/graphical.target|/usr/lib/systemd/system/multi-user.target) ;;
+    *) exit 0 ;;
+esac
+for base in /usr/lib/systemd/system /usr/local/lib/systemd/system /etc/systemd/system; do
+    for path in "$base"/service.d/*.conf "$base"/cyberdeck-.service.d/*.conf; do
+        [ ! -e "$path" ] || exit 0
+    done
+done
+for path in /etc/systemd/system/*.mount /etc/systemd/system/*.automount; do
+    [ ! -e "$path" ] || exit 0
+done
+api_mount /run tmpfs nosuid,nodev,mode=0755 tmpfs
+api_mount /sys/fs/cgroup cgroup2 nosuid,nodev,noexec cgroup2fs
+[ ! -e /run/nologin ]
+[ ! -e /run/cyberdeck-service ]
+mkdir -m 0700 /run/cyberdeck-service
+# Exclusive creation retains an existing site admission lock. Debian removes it
+# in systemd-user-sessions.service after its usual prerequisites.
+(set -C; echo 'System is booting up.' > /run/nologin)
+mkdir -m 0700 /run/k230-seat
+state=/run/k230-seat
+mkdir /sys/fs/cgroup/k230-seat-probe
+[ -w /sys/fs/cgroup/k230-seat-probe/cgroup.freeze ] && [ -w /sys/fs/cgroup/k230-seat-probe/cgroup.kill ]
+rmdir /sys/fs/cgroup/k230-seat-probe
+for pair in tty1:getty@tty1.service keyboard:cyberdeck-service.service; do
+    role=${pair%%:*}
+    unit=${pair#*:}
+    drop=/run/systemd/system/$unit.d
+    mkdir -p "$drop"
+    cat >"$state/$role.conf" <<UNIT
+[Service]
+Type=forking
+ExecStart=
+ExecStart=$lib/seat adopt $role
+ExecStopPost=$lib/seat cleanup $role
+PIDFile=$state/$role.pid
+KillMode=control-group
+UNIT
+    if [ "$role" = tty1 ]; then
+        cat >>"$state/$role.conf" <<'UNIT'
+StandardInput=null
+StandardOutput=journal
+StandardError=journal
+TTYReset=no
+TTYVHangup=no
+TTYVTDisallocate=no
+UNIT
+    fi
+    ln -s "$state/$role.conf" "$drop/zz-k230-early-seat.conf"
+done
+"$lib/early" </dev/null >/dev/null 2>&1 &

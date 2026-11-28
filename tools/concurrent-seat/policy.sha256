@@ -1,0 +1,11 @@
+a6b093c9916c6c54e5d634d3689f1a0132e14cce0b8e50ff445da8e85acfbd17  /etc/fstab
+eec30745bade42a3f3f792e4d4192e57d2bcfe8e472433b1de426fe39a39cddb  /etc/nsswitch.conf
+71b58114fcdc0e037b9700a92f14638a4a24f8480f23b03cc26740511fdd56dc  /etc/pam.d/login
+b787b01c7e71c658fa9acb84cbe153f71786cf380af4b01ae9135210cdc0154d  /etc/pam.d/common-auth
+aa8a63d72e79399b6c51ebe4e9f828c954145a799eb4b8f3224724f51cbb9fac  /etc/pam.d/common-account
+66aae9a343e225975f775a3e93d2e0005164fd3be76c245de5c3683719923bd3  /etc/pam.d/common-session
+a76bcfdcb12436297ccf72a0d63daed8d9761d8e92996eb08295b81be32567d7  /etc/pam.d/common-password
+fbb7c9b77f020799f40dad0c6ec27f6b441120447ded71202b7cf79a6d634077  /etc/login.defs
+134a678ec65365d2c316385416c5dc2c2bf8eb18227c19a48f98b0308383604b  /etc/passwd
+fd3f6586db238eb523216183d0fe4db32e060ee1abc100c018c12af8e771778b  /usr/lib/systemd/system/getty@.service
+4441a322274dfd7d5b3a7f5d83332340327c390b3c78e89e7c9842112d4b6dc6  /usr/lib/systemd/system/cyberdeck-service.service

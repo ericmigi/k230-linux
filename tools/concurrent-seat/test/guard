@@ -1,0 +1,25 @@
+#!/bin/sh
+set -eu
+mount -t cgroup2 none /sys/fs/cgroup
+cc -Wall -Wextra -Werror -O2 /src/keyboard-guard.c -o /tmp/guard
+mkdir /sys/fs/cgroup/key
+mkdir -p /dev/dri
+for pair in tty1:4:1 ttyS2:4:66 uinput:10:223 dri/card0:226:0; do
+    path=${pair%%:*}
+    rest=${pair#*:}
+    test -e "/dev/$path" || mknod "/dev/$path" c "${rest%%:*}" "${rest#*:}"
+done
+echo $$ >/sys/fs/cgroup/key/cgroup.procs
+exec /tmp/guard /sys/fs/cgroup/key /usr/bin/python3 -c '
+import errno, os
+os.close(os.open("/dev/null", os.O_WRONLY))
+try:
+    os.open("/dev/ptmx", os.O_RDWR)
+except OSError as e:
+    assert e.errno == errno.EPERM, e
+else:
+    raise AssertionError("unlisted device accessible")
+status = dict(line.split(":", 1) for line in open("/proc/self/status") if ":" in line)
+assert int(status["CapBnd"], 16) == (1 << 26)
+print("keyboard device BPF denied unlisted character device; only SYS_TTY_CONFIG bounded")
+'

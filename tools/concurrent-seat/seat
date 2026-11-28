@@ -1,0 +1,80 @@
+#!/bin/sh
+# Root-owned helper used by the Blinix PID 1 shim and its two transient drop-ins.
+set -eu
+umask 077
+role=${2:?}
+case $role in
+    tty1) unit=getty@tty1.service ;;
+    keyboard) unit=cyberdeck-service.service ;;
+    *) exit 2 ;;
+esac
+state=/run/k230-seat
+root=/sys/fs/cgroup
+src=$root/k230-early-$role
+lib=/usr/local/libexec/k230-seat
+exec 9>"$state/$role.lock"
+flock -x 9
+empty() { [ ! -d "$src" ] || grep -qx 'populated 0' "$src/cgroup.events"; }
+drain() {
+    [ -d "$src" ] || return 0
+    echo 1 >"$src/cgroup.kill" || return 1
+    for i in $(seq 1 100); do empty && { rmdir "$src"; return; }; sleep .01; done
+    return 1
+}
+birth() { sed 's/.*) //' "/proc/$1/stat" | cut -d' ' -f20; }
+savepid() { echo "$1" >"$state/$role.pid.tmp"; mv "$state/$role.pid.tmp" "$state/$role.pid"; }
+
+case $1 in
+    early)
+        [ ! -e "$state/$role.claimed" ] || exit 0
+        mkdir "$src"
+        (
+            exec 9>&-
+            # BASHPID/$$ cannot identify a POSIX subshell; use a fresh exec.
+            exec "$lib/start" "$role" "$src"
+        ) </dev/null >/dev/null 2>&1 &
+        pid=$!
+        printf '%s %s\n' "$pid" "$(birth "$pid")" >"$state/$role.early"
+        ;;
+    expire)
+        if [ ! -e "$state/$role.claimed" ]; then
+            touch "$state/$role.claimed"
+            drain
+        fi
+        ;;
+    cleanup)
+        touch "$state/$role.claimed"
+        drain
+        ;;
+    adopt)
+        dest=$(sed -n 's/^0:://p' /proc/self/cgroup)
+        case "$dest" in */"$unit") ;; *) exit 1 ;; esac
+        touch "$state/$role.claimed"
+        if [ -f "$state/$role.early" ] && [ -d "$src" ]; then
+            read -r pid ticks <"$state/$role.early"
+            echo 1 >"$src/cgroup.freeze"
+            for i in $(seq 1 100); do
+                grep -qx 'frozen 1' "$src/cgroup.events" && break
+                sleep .01
+            done
+            if grep -qx 'frozen 1' "$src/cgroup.events" &&
+               grep -qx "$pid" "$src/cgroup.procs" && [ "$(birth "$pid")" = "$ticks" ]; then
+                # Frozen members cannot create siblings in the source. Once moved,
+                # their children inherit the destination service's cgroup.
+                members=$(cat "$src/cgroup.procs")
+                for member in $members; do
+                    echo "$member" >"$root$dest/cgroup.procs" || [ ! -d "/proc/$member" ] || exit 1
+                done
+                empty && [ "$(birth "$pid")" = "$ticks" ] &&
+                    grep -Fqx "0::$dest" "/proc/$pid/cgroup" || exit 1
+                rmdir "$src"
+                savepid "$pid"
+                exit 0
+            fi
+        fi
+        drain
+        "$lib/start" "$role" - 9>&- </dev/null &
+        savepid "$!"
+        ;;
+    *) exit 2 ;;
+esac

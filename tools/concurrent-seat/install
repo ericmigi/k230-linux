@@ -1,0 +1,13 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")"
+out=${DESTDIR:-}/usr/local/libexec/k230-seat
+binary=$(mktemp)
+trap 'rm -f "$binary"' EXIT
+install -d -m0755 "$out"
+for helper in keyboard-guard tty-owner; do
+    ${CC:-cc} -O2 -Wall -Wextra -Werror "$helper.c" -o "$binary"
+    install -m0755 "$binary" "$out/$helper"
+done
+for file in init prepare early seat start; do install -m0755 "$file" "$out/$file"; done
+install -m0644 policy.sha256 native-uart.conf "$out/"

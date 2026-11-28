@@ -1,0 +1,41 @@
+#!/bin/sh
+# Debian 13 disposable Linux container inside Docker's private cgroup namespace.
+set -eu
+cd "$(dirname "$0")/.."
+tag=blinix-seat-test
+docker build -q -t "$tag" -f test/Dockerfile test
+name=k230-seat-test-$$
+trap 'docker rm -f "$name" >/dev/null 2>&1 || :' EXIT
+run() {
+    docker run -d --name "$name" --tmpfs /run --privileged --cgroupns=private --network none -v "$PWD:/src:ro" "$tag" "$1" >/dev/null
+    for i in $(seq 1 100); do
+        docker exec "$name" test -d /run/systemd/system && break
+        sleep .1
+    done
+}
+run /src/test/bootstrap
+docker exec "$name" /usr/local/bin/driver
+docker rm -f "$name" >/dev/null
+run /src/test/tty-bootstrap
+docker exec "$name" sh -ec '
+    for i in $(seq 1 100); do systemctl is-active --quiet getty@tty1 && break; sleep .1; done
+    read -r early ticks < /run/k230-seat/tty1.early
+    test "$early" = "$(systemctl show getty@tty1 -P MainPID)"
+    # Model the normal user-sessions.unit opening the admission lock.
+    systemctl start systemd-tmpfiles-setup.service
+    rm -f /run/nologin
+    touch /run/continue
+    for i in $(seq 1 100); do [ -e /run/login-verified ] && break; sleep .1; done
+    test -e /run/login-verified
+    read -r login < /run/proof-login
+    test -d "/proc/$login"
+    grep -Fxq "0::/proof-session.scope" "/proc/$login/cgroup"
+    systemctl stop getty@tty1
+    test ! -d "/proc/$login"
+    for i in $(seq 1 50); do grep -qx "populated 0" /sys/fs/cgroup/proof-session.scope/cgroup.events && break; sleep .02; done
+    grep -qx "populated 0" /sys/fs/cgroup/proof-session.scope/cgroup.events
+    test ! -d "/proc/$early"
+    echo "real agetty and PAM accepted a username split across adoption; uid was 1000"
+'
+docker run --rm --privileged --cgroupns=private --network none -v "$PWD:/src:ro" "$tag" /src/test/guard
+docker run --rm --privileged --cgroupns=private --network none --tmpfs /run -v "$PWD:/src:ro" "$tag" sh -ec 'useradd -u 1000 seattest; /usr/bin/python3 /src/test/admission.py'

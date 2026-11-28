@@ -1,0 +1,6 @@
+#!/bin/sh
+# Explicit one-boot init= target. Always continue to Debian's normal PID 1.
+[ "$$" = 1 ] || exit 2
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+/usr/local/libexec/k230-seat/prepare
+exec /sbin/init "$@"
