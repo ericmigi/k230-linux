@@ -1,0 +1,11 @@
+#!/bin/sh
+# One-boot measurement on the Debian K230 image. The packaged Sharp module
+# has no module dependencies. The usual modules-load unit still runs and can
+# retry if the early load fails or the installed module layout changes.
+(
+    module=/lib/modules/$(uname -r)/updates/sharp-drm.ko
+    if [ -f "$module" ]; then
+        exec /usr/sbin/insmod "$module"
+    fi
+) </dev/null >/dev/null 2>&1 &
+exec /sbin/init "$@"
