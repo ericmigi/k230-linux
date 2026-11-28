@@ -28,6 +28,32 @@ setenv bootargs root=/dev/mmcblk0p2 rw rootwait rootfstype=ext4 console=ttyS0,11
 run blinux
 ```
 
+The same SD image can also boot `/Image.fast.gz`, a hardware-compressed
+copy of its kernel. The `blinux_fast` U-Boot command checks the compressed
+header and sizes, decompresses into the normal kernel address and starts
+the same OpenSBI and device tree. Try `run blinux_fast` for one boot.
+To select it persistently with the plain kernel as fallback, use:
+
+```text
+setenv bootcmd 'run blinux_fast; run blinux'
+saveenv
+```
+
+Restore plain-kernel boot with `setenv bootcmd 'run blinux'` and `saveenv`.
+Regenerate the compressed artifact when replacing `/Image` manually, or
+select the plain kernel. Both files are generated together during an image
+build.
+
+On the Debian root filesystem, `systemctl set-default cyberdeck-console.target`
+prioritizes the local keyboard and tty1 login, then starts the regular graphical
+target and its services. `systemctl set-default graphical.target` restores the
+original ordering. The factory card still runs its self-test before signaling
+ready. A bench can try this on the existing card by installing the files under
+`packaging/debian/console/` into `/usr/lib/systemd/system/` and the
+`cyberdeck-early-console` generator into `/usr/lib/systemd/system-generators/`,
+then running `systemctl daemon-reload`. The native keyboard daemon is available
+as a separate opt-in Debian package.
+
 The Cyberdeck profile omits the SDK NNCase/KPU demos, models, OpenCV and
 Python-K230 wheel. Ordinary Python, camera/media, audio, USB and wireless
 packages remain available. The general SDK examples remain selected; only their

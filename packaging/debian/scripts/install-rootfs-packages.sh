@@ -179,6 +179,10 @@ chroot "$ROOTFS" systemctl enable \
     NetworkManager.service cyberdeck-service.service k230-status-ready.service
 install -D -m 0755 "$(dirname "$0")/../system-generators/cyberdeck-early-console" \
     "$ROOTFS/usr/lib/systemd/system-generators/cyberdeck-early-console"
+for unit in cyberdeck-console.target cyberdeck-continue-boot.service; do
+    install -D -m 0644 "$(dirname "$0")/../console/$unit" "$ROOTFS/usr/lib/systemd/system/$unit"
+done
+# Preserve the base image's default target. The fast path is selected at boot.
 # Factory self-test: runs only on a card holding /etc/cyberdeck/factory-selftest, and there
 # holds k230-status-ready back until it passes; elsewhere it is skipped at boot
 SELFTEST=$(realpath "$(dirname "$0")/../factory-selftest")

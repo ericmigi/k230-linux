@@ -59,6 +59,16 @@ if local_accounts && local_filesystems; then
     # tmpfiles creates /run/nologin. Open admission after it finishes;
     # preserve upstream remote-fs.target, home.mount and nss-user-lookup.target.
     early_local_service systemd-user-sessions.service 'local-fs.target systemd-tmpfiles-setup.service'
+    # For remote account lookups or mounts the continuation starts the
+    # distribution's complete graph immediately, with its normal prerequisites.
+    mkdir -p "$out/cyberdeck-continue-boot.service.d"
+    cat > "$out/cyberdeck-continue-boot.service.d/local-console.conf" <<'UNIT'
+[Unit]
+Wants=systemd-remount-fs.service systemd-modules-load.service local-fs.target
+Wants=systemd-tmpfiles-setup.service systemd-user-sessions.service
+Wants=getty@tty1.service cyberdeck-service.service
+After=getty@tty1.service cyberdeck-service.service
+UNIT
 fi
 
 for unit in getty@tty1.service serial-getty@ttyS0.service; do
