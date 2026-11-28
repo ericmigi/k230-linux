@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Fetch one bounded HTTPS reply over Wi-Fi and deliver it to PebbleOS."""
 import argparse
-@ipv4
+@ipv4,dual
 import fcntl
-@ipv6
+@ipv6,dual
 import ipaddress
 @both
 import hashlib
@@ -29,7 +29,7 @@ def report(event, **values):
                       **values}), flush=True)
 
 
-@ipv4
+@ipv4,dual
 def wifi_address(interface):
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
         request = struct.pack("256s", interface.encode("ascii"))
@@ -38,9 +38,12 @@ def wifi_address(interface):
         return socket.inet_ntoa(address[20:24])
 
 
+@ipv4
 def fetch(url, interface, timeout, context):
 @ipv6
 def fetch(url, interface, timeout, context, source):
+@dual
+def fetch(url, interface, timeout, context, source, family):
 @both
     host = url.hostname
     port = url.port or 443
@@ -51,6 +54,8 @@ def fetch(url, interface, timeout, context, source):
     addresses = socket.getaddrinfo(host, port, socket.AF_INET, socket.SOCK_STREAM)
 @ipv6
     addresses = socket.getaddrinfo(host, port, socket.AF_INET6, socket.SOCK_STREAM)
+@dual
+    addresses = socket.getaddrinfo(host, port, family, socket.SOCK_STREAM)
 @both
     last_error = None
     for _, socktype, proto, _, address in addresses:
@@ -58,11 +63,13 @@ def fetch(url, interface, timeout, context, source):
         with socket.socket(socket.AF_INET, socktype, proto) as tcp:
 @ipv6
         with socket.socket(socket.AF_INET6, socktype, proto) as tcp:
+@dual
+        with socket.socket(family, socktype, proto) as tcp:
 @both
             tcp.settimeout(timeout)
             tcp.setsockopt(socket.SOL_SOCKET, socket.SO_BINDTODEVICE, interface.encode() + b"\0")
             try:
-@ipv6
+@ipv6,dual
                 tcp.bind((source, 0))
 @both
                 tcp.connect(address)
@@ -87,11 +94,16 @@ def fetch(url, interface, timeout, context, source):
 @ipv4
                     if not 100 <= res.status <= 599:
                         raise ValueError(f"invalid HTTP status {res.status}")
-@ipv6
+@ipv6,dual
                     if res.status != 200:
                         raise ValueError(f"unexpected HTTP status {res.status}")
 @both
                     return res.status, body
+@dual
+                except (OSError, http.client.HTTPException) as exc:
+                    # Once GET starts, ambiguous failures must not replay it.
+                    raise RuntimeError("HTTPS request failed after transmission began") from exc
+@both
                 finally:
                     conn.close()
     raise last_error or OSError("no Wi-Fi route to server")
@@ -149,7 +161,32 @@ def ready_address(interface, deadline):
     raise TimeoutError("confirmed DHCP address and DNS unavailable")
 
 
-@ipv6
+@dual
+def try_ipv4(interface):
+    try:
+        lease = open("/run/@PREFIX@/lease-ready", encoding="ascii")
+    except FileNotFoundError:
+        return None
+    with lease:
+        expected = lease.readline().rstrip().removeprefix("# lease_ipv4=")
+        try:
+            if wifi_address(interface) != expected:
+                return None
+        except OSError as exc:
+            if exc.errno in (19, 99):
+                return None
+            raise
+        if not any(line.startswith("nameserver ") for line in lease):
+            return None
+        fd = lease.fileno()
+        subprocess.run(["mount", "-n", "--no-canonicalize", "--bind",
+                        f"/proc/self/fd/{fd}", "/etc/resolv.conf"], pass_fds=(fd,), check=True)
+        if not os.path.samestat(os.fstat(fd), os.stat("/etc/resolv.conf")):
+            raise RuntimeError("private resolver does not match the DHCP record")
+        return expected
+
+
+@ipv6,dual
 def rdnss_listener():
     # rtnetlink multicasts RTM_NEWNDUSEROPT for IPv6 RA options.
     try:
@@ -231,7 +268,11 @@ def default_route(interface):
     return False
 
 
+@ipv6
 def wait_v6(interface, deadline, listener):
+@dual
+def wait_stack(interface, deadline, listener):
+@ipv6,dual
     servers = {}
     while time.monotonic() < deadline:
         try:
@@ -239,6 +280,12 @@ def wait_v6(interface, deadline, listener):
         except OSError:
             time.sleep(.02)
             continue
+@dual
+        address = try_ipv4(interface)
+        if address:
+            report("lease_dns_ready", address=address)
+            return socket.AF_INET, address
+@ipv6,dual
         update_rdnss(listener, index, servers)
         address = global_source(interface)
         if address and default_route(interface):
@@ -280,8 +327,15 @@ def wait_v6(interface, deadline, listener):
                 raise RuntimeError("IPv6 resolver was not installed in private namespace")
             report("ipv6_ready", address=address, resolver_source="ra" if any(str(ip) == dns[0].split("%")[0] for ip in active) else "bench-cloudflare",
                    resolver=dns[0])
+@dual
+            return socket.AF_INET6, address
+@ipv6
             return address
+@ipv6,dual
         time.sleep(.02)
+@dual
+    raise TimeoutError("no usable IPv4 DHCP or IPv6 SLAAC path on Wi-Fi")
+@ipv6
     raise TimeoutError("no preferred global IPv6 address and default route on Wi-Fi")
 
 
@@ -311,7 +365,7 @@ def main():
     deadline = time.monotonic() + args.timeout
     request_id = secrets.randbelow(2**32 - 1) + 1
     report("start", request_id=request_id, host=url.hostname)
-@ipv6
+@ipv6,dual
     listener = rdnss_listener()
 @both
     context = ssl.create_default_context()
@@ -328,6 +382,15 @@ def main():
         if listener:
             listener.close()
     ping = subprocess.Popen(["ping", "-6", "-n", "-I", args.interface, "-c", "1", "-W", "2",
+@dual
+    try:
+        family, address = wait_stack(args.interface, deadline, listener)
+    finally:
+        if listener:
+            listener.close()
+    version = "4" if family == socket.AF_INET else "6"
+    report("selected_stack", request_id=request_id, family="ipv" + version, address=address)
+    ping = subprocess.Popen(["ping", "-" + version, "-n", "-I", args.interface, "-c", "1", "-W", "2",
 @both
                              url.hostname], stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     try:
@@ -337,6 +400,9 @@ def main():
                 status, body = fetch(url, args.interface, min(5, deadline - time.monotonic()), context)
 @ipv6
                 status, body = fetch(url, args.interface, min(5, deadline - time.monotonic()), context, address)
+@dual
+                status, body = fetch(url, args.interface, min(5, deadline - time.monotonic()),
+                                     context, address, family)
 @both
                 break
             except ssl.SSLCertVerificationError:

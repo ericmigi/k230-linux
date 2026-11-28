@@ -16,7 +16,7 @@ done
 
 @ipv4
 if [ -s /root/blinix-boot-bench/wifi.conf ] && [ -s /etc/cyberdeck/net-fetch.conf ] &&
-@ipv6
+@ipv6,dual
 if [ -s /root/blinix-boot-bench/wifi.conf ] &&
 @both
     [ -x /usr/local/sbin/@PREFIX@-worker ] && [ -x /usr/local/sbin/@PREFIX@-dhcp-hook ] &&

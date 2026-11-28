@@ -4,16 +4,19 @@ import argparse
 from pathlib import Path
 
 SOURCE = Path(__file__).resolve().parent / "src"
-PREFIX = {"ipv4": "blinix-nettrial", "ipv6": "blinix-nettrial-v6"}
+PREFIX = {"ipv4": "blinix-nettrial", "ipv6": "blinix-nettrial-v6", "dual": "blinix-nettrial-dual"}
 
 
 def render(text, profile):
-    section = "both"
+    sections = set(PREFIX)
     output = []
     for line in text.splitlines(keepends=True):
-        if line.rstrip("\n") in ("@ipv4", "@ipv6", "@both"):
-            section = line.rstrip("\n")[1:]
-        elif section in ("both", profile):
+        if line.startswith("@"):
+            names = set(line.strip()[1:].split(","))
+            sections = set(PREFIX) if names == {"both"} else names
+            if not sections <= PREFIX.keys():
+                raise ValueError(f"unknown profile directive {line!r}")
+        elif profile in sections:
             output.append(line.replace("@PREFIX@", PREFIX[profile]))
     return "".join(output)
 

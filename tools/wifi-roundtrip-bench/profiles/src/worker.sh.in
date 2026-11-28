@@ -36,7 +36,7 @@ stamp start
 url=$(sed -n 's/^CYBERDECK_FETCH_URL=//p' /etc/cyberdeck/net-fetch.conf | tail -1)
 case "$url" in \"*\") url=${url#\"}; url=${url%\"};; \'*\') url=${url#\'}; url=${url%\'};; esac
 [ -n "$url" ] || { echo 'Missing CYBERDECK_FETCH_URL'; exit 1; }
-@ipv6
+@ipv6,dual
 url=https://httpbingo.org/uuid
 @both
 stamp fetch_spawn
@@ -64,11 +64,15 @@ count=0
 while [ ! -d /sys/class/net/wlan0 ] && [ "$count" -lt 100 ]; do sleep .05; count=$((count+1)); done
 [ -d /sys/class/net/wlan0 ] || { echo 'No wlan0'; exit 1; }
 stamp interface
-@ipv6
+@ipv6,dual
 # Keep duplicate address detection, SLAAC, and router advertisements enabled.
 modprobe ipv6 2>/dev/null || :
 v6=/proc/sys/net/ipv6/conf/wlan0
+@ipv6
 [ -d "$v6" ] || { echo 'IPv6 not available on wlan0'; exit 1; }
+@dual
+if [ -d "$v6" ]; then
+@ipv6,dual
 [ "$(cat "$v6/disable_ipv6")" = 0 ] || echo 0 > "$v6/disable_ipv6"
 echo 2 > "$v6/accept_ra"
 echo 1 > "$v6/accept_ra_defrtr"
@@ -76,6 +80,8 @@ echo 1 > "$v6/accept_ra_pinfo"
 echo 1 > "$v6/autoconf"
 [ "$(cat "$v6/accept_dad")" -ge 1 ] || echo 1 > "$v6/accept_dad"
 [ "$(cat "$v6/dad_transmits")" -ge 1 ] || echo 1 > "$v6/dad_transmits"
+@dual
+fi
 @both
 ip link set wlan0 up
 wpa_supplicant -B -P "$run/wpa.pid" -Dnl80211 -i wlan0 -c "$run/wifi.conf" >/dev/null
@@ -92,8 +98,10 @@ stamp supplicant
     done
 ) &
 cat /etc/dhcpcd.conf > "$run/dhcpcd.conf"
+@ipv4,ipv6
 printf '\ninterface wlan0\nnodelay\n' >> "$run/dhcpcd.conf"
 # Skip initial DHCP jitter and IPv4LL fallback, retain DHCP ACK and ARP conflict checks.
+@both
 # Limit stale cached-lease INIT-REBOOT to one second before normal discovery.
 @ipv4
 : > "$run/dhcp-started"
@@ -119,7 +127,7 @@ stamp dhcp_ready
     done
 ) &
 
-@ipv6
+@ipv6,dual
 keep=1
 (
     : > "$run/dhcp-started"
