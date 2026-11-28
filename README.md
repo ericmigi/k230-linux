@@ -16,6 +16,18 @@ U-Boot establishes the Cyberdeck pin mux and 1.8 V banks; the board DTS leaves
 that mux intact. GPIO25 stays low through U-Boot handoff and is managed by the
 kernel status driver and readiness helper after boot.
 
+Cyberdeck SD images wait for the root partition with `rootwait` and use the
+115200-baud serial console at kernel log level 4 with systemd progress hidden.
+To enter U-Boot, send spaces
+over the diagnostic UART during power-on, before the autoboot prompt. The zero
+countdown checks for a pending byte immediately. For a verbose diagnostic boot,
+enter the following commands at the U-Boot prompt. These settings expire at reset.
+
+```text
+setenv bootargs root=/dev/mmcblk0p2 rw rootwait rootfstype=ext4 console=ttyS0,115200 loglevel=8 earlycon=sbi
+run blinux
+```
+
 The Cyberdeck profile omits the SDK NNCase/KPU demos, models, OpenCV and
 Python-K230 wheel. Ordinary Python, camera/media, audio, USB and wireless
 packages remain available. The general SDK examples remain selected; only their
