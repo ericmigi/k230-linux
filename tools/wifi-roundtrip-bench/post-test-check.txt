@@ -1,0 +1,16 @@
+K230 SELF-TEST
+
+PASS  Boot       clean
+PASS  RAM        969 MB, 64 MB tested
+PASS  Storage    16 MB written and read
+PASS  Display    sharp-drm
+PASS  Audio      K230 codec
+PASS  USB        2 controllers
+PASS  WiFi       9 networks
+PASS  Bluetooth  21 devices
+PASS  nRF link   cyberdeck-service
+PASS  Thermal    sensor reads
+
+ALL PASSED
+Result=success
+ActiveState=active

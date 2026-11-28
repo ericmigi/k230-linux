@@ -39,3 +39,8 @@ image matched its released SHA-256, `cf26c78bf2924714d34d017e9baa949af9efc5c7d97
 The [per-run evidence](bench-results.json) contains identifiers, body lengths,
 hashes, timing milestones, and ping results. [Bench instructions](README.md)
 cover the power cycle and readback.
+
+After removing the test Wi-Fi profile and temporary test account, the K230
+booted the guarded compressed kernel, passed all ten on-board self-tests,
+and reached the ready gate. The nRF retained the normal development build
+and the stock recovery firmware. [Post-test check](post-test-check.txt)
