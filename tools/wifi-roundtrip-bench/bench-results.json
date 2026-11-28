@@ -1,0 +1,399 @@
+{
+  "hardware": "Blinix EVT3 K230 + nRF52840",
+  "normal_firmware_build": "8ffdac5d38a0692df06531518f3baceddd76be46",
+  "date_utc": "2026-11-28",
+  "cold": [
+    {
+      "run": "wifi-nm-01",
+      "power_to_readback_s": 22.74,
+      "id": 3119435555,
+      "bytes": 19,
+      "sha256": "0ea701b2af85620cbeca92becbfa69b61fbde858245c81f190da2113a0b32566",
+      "last_poll_without_response_s": 22.627,
+      "linux_boot_seconds": {
+        "start": 17.675,
+        "wifi_ipv4": 21.088,
+        "tcp": 21.342,
+        "tls": 21.395,
+        "https_reply": 21.451,
+        "transport_ack": 21.457,
+        "icmp": 21.461
+      },
+      "ping": [
+        "rtt min/avg/max/mdev = 21.647/21.647/21.647/0.000 ms"
+      ]
+    },
+    {
+      "run": "wifi-early-01",
+      "power_to_readback_s": 14.842,
+      "id": 2012038397,
+      "bytes": 19,
+      "sha256": "e926db51cb9dd0b0c7d548b7e9d2fd34534ac1b44066db30450d9cd9295bca7a",
+      "last_poll_without_response_s": 14.7237,
+      "linux_boot_seconds": {
+        "start": 13.164,
+        "wifi_ipv4": 13.168,
+        "tcp": 13.44,
+        "tls": 13.522,
+        "https_reply": 13.582,
+        "transport_ack": 13.588,
+        "icmp": 13.591
+      },
+      "ping": [
+        "rtt min/avg/max/mdev = 23.385/23.385/23.385/0.000 ms"
+      ]
+    },
+    {
+      "run": "wifi-early-02",
+      "power_to_readback_s": 14.5,
+      "id": 4144677239,
+      "bytes": 39,
+      "sha256": "350b3f01817326b570872936c7b18f3d420b960f217c0896a115658737d94874",
+      "last_poll_without_response_s": 14.3859,
+      "linux_boot_seconds": {
+        "start": 12.817,
+        "wifi_ipv4": 12.818,
+        "tcp": 13.093,
+        "tls": 13.173,
+        "https_reply": 13.23,
+        "transport_ack": 13.237,
+        "icmp": 13.243
+      },
+      "ping": [
+        "rtt min/avg/max/mdev = 21.867/21.867/21.867/0.000 ms"
+      ]
+    },
+    {
+      "run": "wifi-first-01",
+      "power_to_readback_s": 11.3625,
+      "id": 3532973909,
+      "bytes": 36,
+      "sha256": "4e740828d9b7af79a767e937639f165bc4eb12146ef8b068ba10316369af103d",
+      "last_poll_without_response_s": 11.2429,
+      "linux_boot_seconds": {
+        "start": 3.568,
+        "ca_ready": 3.823,
+        "lease_dns_ready": 9.9,
+        "wifi_ipv4": 9.9,
+        "tcp": 9.975,
+        "tls": 10.03,
+        "https_reply": 10.08,
+        "transport_ack": 10.087,
+        "icmp": 10.088
+      },
+      "ping": [
+        "rtt min/avg/max/mdev = 22.130/22.130/22.130/0.000 ms"
+      ]
+    },
+    {
+      "run": "wifi-first-02",
+      "power_to_readback_s": 10.5323,
+      "id": 1155461774,
+      "bytes": 15,
+      "sha256": "a6567804b19d46bcaa88c9d21dd20b939813f015eed613f6a35fe44ed223da82",
+      "last_poll_without_response_s": 10.4189,
+      "linux_boot_seconds": {
+        "start": 3.566,
+        "ca_ready": 3.864,
+        "lease_dns_ready": 9.018,
+        "wifi_ipv4": 9.018,
+        "tcp": 9.088,
+        "tls": 9.143,
+        "https_reply": 9.19,
+        "transport_ack": 9.195,
+        "icmp": 9.196
+      },
+      "ping": [
+        "rtt min/avg/max/mdev = 22.574/22.574/22.574/0.000 ms"
+      ]
+    },
+    {
+      "run": "wifi-first-03",
+      "power_to_readback_s": 10.3286,
+      "id": 792709628,
+      "bytes": 19,
+      "sha256": "e926db51cb9dd0b0c7d548b7e9d2fd34534ac1b44066db30450d9cd9295bca7a",
+      "last_poll_without_response_s": 10.2189,
+      "linux_boot_seconds": {
+        "start": 3.595,
+        "ca_ready": 3.833,
+        "lease_dns_ready": 8.819,
+        "wifi_ipv4": 8.819,
+        "tcp": 8.895,
+        "tls": 8.955,
+        "https_reply": 9.004,
+        "transport_ack": 9.009,
+        "icmp": 9.01
+      },
+      "ping": [
+        "rtt min/avg/max/mdev = 22.562/22.562/22.562/0.000 ms"
+      ]
+    },
+    {
+      "run": "wifi-v6-01",
+      "power_to_readback_s": 8.1251,
+      "id": 2014159677,
+      "bytes": 53,
+      "sha256": "a830737dac068a79a02a72945274e6ba1e1995b05944dd6ce747745fb8f308f0",
+      "last_poll_without_response_s": 8.0047,
+      "linux_boot_seconds": {
+        "start": 3.566,
+        "ca_ready": 3.834,
+        "ipv6_ready": 6.53,
+        "tcp": 6.632,
+        "tls": 6.688,
+        "https_reply": 6.744,
+        "transport_ack": 6.752,
+        "icmp": 6.753
+      },
+      "ping": [
+        "rtt min/avg/max/mdev = 8.091/8.091/8.091/0.000 ms"
+      ]
+    },
+    {
+      "run": "wifi-v6-02",
+      "power_to_readback_s": 7.9344,
+      "id": 1749624974,
+      "bytes": 53,
+      "sha256": "5529fd39b0dc1c7cc4702f6582547dd731534e7d81bb2a54e6b9124de084d8bd",
+      "last_poll_without_response_s": 7.8103,
+      "linux_boot_seconds": {
+        "start": 3.556,
+        "ca_ready": 3.856,
+        "ipv6_ready": 6.445,
+        "tcp": 6.495,
+        "tls": 6.545,
+        "https_reply": 6.605,
+        "transport_ack": 6.622,
+        "icmp": 6.623
+      },
+      "ping": [
+        "rtt min/avg/max/mdev = 8.159/8.159/8.159/0.000 ms"
+      ]
+    },
+    {
+      "run": "wifi-v6-03",
+      "power_to_readback_s": 8.6313,
+      "id": 3386519497,
+      "bytes": 53,
+      "sha256": "690c03cce52f9c3fba691bd9a2a3d1c77182acbbdfaa263dae657f790a26f22a",
+      "last_poll_without_response_s": 8.4651,
+      "linux_boot_seconds": {
+        "start": 3.54,
+        "ca_ready": 3.778,
+        "ipv6_ready": 7.015,
+        "tcp": 7.066,
+        "tls": 7.121,
+        "https_reply": 7.227,
+        "transport_ack": 7.236,
+        "icmp": 7.236
+      },
+      "ping": [
+        "rtt min/avg/max/mdev = 7.682/7.682/7.682/0.000 ms"
+      ]
+    },
+    {
+      "run": "wifi-v6-tuned-01",
+      "power_to_readback_s": 6.9936,
+      "id": 774908546,
+      "bytes": 53,
+      "sha256": "5c8ac70f1092628ee4770e737564624941ebcdce8e6a80a2e97af2760486685a",
+      "last_poll_without_response_s": 6.8191,
+      "linux_boot_seconds": {
+        "start": 3.547,
+        "ca_ready": 3.811,
+        "ipv6_ready": 5.383,
+        "tcp": 5.443,
+        "tls": 5.49,
+        "https_reply": 5.555,
+        "transport_ack": 5.583,
+        "icmp": 5.584
+      },
+      "ping": [
+        "rtt min/avg/max/mdev = 8.719/8.719/8.719/0.000 ms"
+      ]
+    },
+    {
+      "run": "wifi-v6-tuned-02",
+      "power_to_readback_s": 20.1915,
+      "id": 184955159,
+      "bytes": 53,
+      "sha256": "777fbef62523652a98ab7fc0b86dd76d6cb340b9c6ac23e9dd9a7031be9f8da4",
+      "last_poll_without_response_s": 20.0721,
+      "linux_boot_seconds": {
+        "start": 3.59,
+        "ca_ready": 3.863,
+        "ipv6_ready": 18.691,
+        "tcp": 18.749,
+        "tls": 18.802,
+        "https_reply": 18.87,
+        "transport_ack": 18.878,
+        "icmp": 18.879
+      },
+      "ping": [
+        "rtt min/avg/max/mdev = 8.177/8.177/8.177/0.000 ms"
+      ]
+    },
+    {
+      "run": "wifi-v6-tuned-03",
+      "power_to_readback_s": 6.8283,
+      "id": 1253896102,
+      "bytes": 53,
+      "sha256": "be6f431dcc6ee407cecbef1495c227112233e52755d5358a302bf48441f05357",
+      "last_poll_without_response_s": 6.7171,
+      "linux_boot_seconds": {
+        "start": 3.588,
+        "ca_ready": 3.837,
+        "ipv6_ready": 5.384,
+        "tcp": 5.436,
+        "tls": 5.491,
+        "https_reply": 5.549,
+        "transport_ack": 5.557,
+        "icmp": 5.558
+      },
+      "ping": [
+        "rtt min/avg/max/mdev = 8.166/8.166/8.166/0.000 ms"
+      ]
+    },
+    {
+      "run": "wifi-native-fixed-01",
+      "power_to_readback_s": 8.0276,
+      "id": 4094969618,
+      "bytes": 53,
+      "sha256": "273a853e578e1fe5adbb45deaf8f030207c2cc02030b6cbdbb46c0c9888e3eb1",
+      "last_poll_without_response_s": 7.9139,
+      "linux_boot_seconds": {
+        "start": 2.104,
+        "ipv6_ready": 6.508,
+        "tcp": 6.543,
+        "tls": 6.676,
+        "https_reply": 6.729,
+        "transport_ack": 6.737,
+        "icmp": 6.737
+      },
+      "ping": true
+    },
+    {
+      "run": "wifi-native-fixed-02",
+      "power_to_readback_s": 7.258,
+      "id": 2549795905,
+      "bytes": 53,
+      "sha256": "6f42ef3af93f3ebb0e5c817d41f7acbda7e2a045005ae648a7c282771b79117b",
+      "last_poll_without_response_s": 7.0978,
+      "linux_boot_seconds": {
+        "start": 2.106,
+        "ipv6_ready": 5.652,
+        "tcp": 5.689,
+        "tls": 5.833,
+        "https_reply": 5.926,
+        "transport_ack": 5.934,
+        "icmp": 5.934
+      },
+      "ping": true
+    },
+    {
+      "run": "wifi-native-fixed-03",
+      "power_to_readback_s": 7.3523,
+      "id": 3497451222,
+      "bytes": 53,
+      "sha256": "6114675619d38690876958b0169625f8b0302198031b4f99dad9c9d54a7d4b0d",
+      "last_poll_without_response_s": 7.2462,
+      "linux_boot_seconds": {
+        "start": 2.119,
+        "ipv6_ready": 5.763,
+        "tcp": 5.795,
+        "tls": 5.938,
+        "https_reply": 6.002,
+        "transport_ack": 6.01,
+        "icmp": 6.01
+      },
+      "ping": true
+    },
+    {
+      "run": "wifi-dual-01",
+      "power_to_readback_s": 8.1571,
+      "id": 2050936429,
+      "bytes": 53,
+      "sha256": "c62b0e24a6416eb1deeb6389cb847b16f02621f764ea359cad0219ac0722a204",
+      "last_poll_without_response_s": 8.0446,
+      "linux_boot_seconds": {
+        "start": 3.578,
+        "ca_ready": 3.843,
+        "ipv6_ready": 6.639,
+        "selected_stack": 6.639,
+        "tcp": 6.738,
+        "tls": 6.788,
+        "https_reply": 6.848,
+        "transport_ack": 6.864,
+        "icmp": 6.865
+      },
+      "ping": [
+        "rtt min/avg/max/mdev = 8.008/8.008/8.008/0.000 ms"
+      ]
+    },
+    {
+      "run": "wifi-dual-02",
+      "power_to_readback_s": 8.2124,
+      "id": 1171958874,
+      "bytes": 53,
+      "sha256": "04e9a251749c57ba415737d5badd37d90e52509d178b197a4c223cb4afabe505",
+      "last_poll_without_response_s": 8.0521,
+      "linux_boot_seconds": {
+        "start": 3.6,
+        "ca_ready": 3.905,
+        "ipv6_ready": 6.659,
+        "selected_stack": 6.66,
+        "tcp": 6.716,
+        "tls": 6.767,
+        "https_reply": 6.827,
+        "transport_ack": 6.852,
+        "icmp": 6.852
+      },
+      "ping": [
+        "rtt min/avg/max/mdev = 8.303/8.303/8.303/0.000 ms"
+      ]
+    },
+    {
+      "run": "wifi-dual-03",
+      "power_to_readback_s": 8.6575,
+      "id": 1060475430,
+      "bytes": 53,
+      "sha256": "7616c12e40f154cdbee19af9306e77fab0dff11f3c631c62faa57acb0b72e532",
+      "last_poll_without_response_s": 8.5413,
+      "linux_boot_seconds": {
+        "start": 3.592,
+        "ca_ready": 3.864,
+        "ipv6_ready": 7.144,
+        "selected_stack": 7.144,
+        "tcp": 7.203,
+        "tls": 7.26,
+        "https_reply": 7.325,
+        "transport_ack": 7.333,
+        "icmp": 7.334
+      },
+      "ping": [
+        "rtt min/avg/max/mdev = 10.837/10.837/10.837/0.000 ms"
+      ]
+    }
+  ],
+  "warm_native": [
+    {
+      "seconds": 0.337,
+      "request_id": 3280431789,
+      "sha256": "196e10d8119fa50f52bccd0121fda5fdf8a28ce2561fe2b68a3528bff9828768",
+      "ping": true
+    },
+    {
+      "seconds": 0.31,
+      "request_id": 2038282032,
+      "sha256": "7a8362a3af90e7620fbe089178f43a8612cda09b90392d98cbd31036635a48a6",
+      "ping": true
+    },
+    {
+      "seconds": 0.301,
+      "request_id": 185431549,
+      "sha256": "61c6ad01389196b8284d025e8d4fb3072394e1f8323a99c4a9736a55ebc431b6",
+      "ping": true
+    }
+  ]
+}
