@@ -177,6 +177,8 @@ chroot "$ROOTFS" systemctl disable \
     wpa_supplicant.service
 chroot "$ROOTFS" systemctl enable \
     NetworkManager.service cyberdeck-service.service k230-status-ready.service
+install -D -m 0755 "$(dirname "$0")/../system-generators/cyberdeck-early-console" \
+    "$ROOTFS/usr/lib/systemd/system-generators/cyberdeck-early-console"
 # Factory self-test: runs only on a card holding /etc/cyberdeck/factory-selftest, and there
 # holds k230-status-ready back until it passes; elsewhere it is skipped at boot
 SELFTEST=$(realpath "$(dirname "$0")/../factory-selftest")
