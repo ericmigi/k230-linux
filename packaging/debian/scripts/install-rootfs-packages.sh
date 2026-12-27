@@ -179,6 +179,12 @@ chroot "$ROOTFS" systemctl enable \
     NetworkManager.service cyberdeck-service.service k230-status-ready.service
 # The card has no LVM, so there are no e2scrub snapshots to reap or check.
 chroot "$ROOTFS" systemctl mask e2scrub_reap.service e2scrub_all.timer
+# Generators with nothing to do on this board; each one delays the first unit.
+# Without rc-local and sysv, /etc/rc.local and init.d-only scripts do not run.
+mkdir -p "$ROOTFS/etc/systemd/system-generators"
+for name in tpm2 hibernate-resume gpt-auto system-update rc-local ssh sysv run debug; do
+    ln -sf /dev/null "$ROOTFS/etc/systemd/system-generators/systemd-$name-generator"
+done
 install -D -m 0755 "$(dirname "$0")/../system-generators/cyberdeck-early-console" \
     "$ROOTFS/usr/lib/systemd/system-generators/cyberdeck-early-console"
 for unit in cyberdeck-console.target cyberdeck-continue-boot.service k230-status-ready-early.service \
