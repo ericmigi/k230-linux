@@ -5,6 +5,16 @@ set -eu
 out=$1
 vendor=/usr/lib/systemd/system
 
+# Change service ordering only when an early target has been selected.
+target=$(basename "$(readlink -f /etc/systemd/system/default.target || true)")
+for arg in $(cat /proc/cmdline); do
+    case "$arg" in systemd.unit=*) target=${arg#systemd.unit=} ;; esac
+done
+case "$target" in
+    cyberdeck-console.target|network-bench.target) ;;
+    *) exit 0 ;;
+esac
+
 # Replace just the network ordering. Unknown package revisions keep their
 # vendor defaults. A full unit under /etc or /run takes normal precedence.
 early_local_service() {
