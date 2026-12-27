@@ -177,6 +177,8 @@ chroot "$ROOTFS" systemctl disable \
     wpa_supplicant.service
 chroot "$ROOTFS" systemctl enable \
     NetworkManager.service cyberdeck-service.service k230-status-ready.service
+# The card has no LVM, so there are no e2scrub snapshots to reap or check.
+chroot "$ROOTFS" systemctl mask e2scrub_reap.service e2scrub_all.timer
 install -D -m 0755 "$(dirname "$0")/../system-generators/cyberdeck-early-console" \
     "$ROOTFS/usr/lib/systemd/system-generators/cyberdeck-early-console"
 for unit in cyberdeck-console.target cyberdeck-continue-boot.service; do
