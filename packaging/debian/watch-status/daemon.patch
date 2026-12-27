@@ -1,0 +1,79 @@
+diff --git a/src/main.cpp b/src/main.cpp
+index 4433c69..57fad88 100644
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -1190,6 +1190,27 @@ static bool emit_formatted_keypress(UInputDevice& uinput, const ConsoleKeymapMan
+ }
+ 
+ // Signal mask for SIGINT/SIGTERM — used with sigtimedwait()
++// For cyberdeck-watch-status.service, which applies it, and `battery`. Replaced whole, so that a
++// reader never sees half of it.
++static void write_watch_status(const k230_WatchStatus& status) {
++    static constexpr const char *kFile = "/run/cyberdeck-service/watch-status";
++    const std::string next = std::string(kFile) + ".new";
++    std::ofstream file(next);
++    if (status.has_utc_time) {
++        // As the time Linux started, which stays right when its clock is set
++        timespec up{};
++        clock_gettime(CLOCK_BOOTTIME, &up);
++        file << "BOOTED_AT=" << status.utc_time - up.tv_sec << '\n';
++    }
++    if (status.has_timezone) file << "TIMEZONE=" << status.timezone << '\n';
++    if (status.has_battery_percent) file << "BATTERY=" << status.battery_percent << '\n';
++    if (status.has_plugged_in) file << "PLUGGED=" << status.plugged_in << '\n';
++    file.close();
++    if (!file || rename(next.c_str(), kFile) != 0) {
++        fprintf(stderr, "Cannot write %s: %s\n", kFile, strerror(errno));
++    }
++}
++
+ static sigset_t g_sigmask;
+ 
+ static bool check_signal() {
+@@ -1315,6 +1331,10 @@ int main(int argc, char** argv) {
+                 display.clear_all_overlays();
+                 break;
+ 
++            case k230_NrfToK230_watch_status_tag:
++                write_watch_status(msg.msg.watch_status);
++                break;
++
+             default:
+                 fprintf(stderr, "K230: unknown msg tag=%u\n",
+                     static_cast<unsigned>(msg.which_msg));
+diff --git a/src/pebble/k230_protocol.options b/src/pebble/k230_protocol.options
+index 2aa1b58..af148f6 100644
+--- a/src/pebble/k230_protocol.options
++++ b/src/pebble/k230_protocol.options
+@@ -1 +1,2 @@
+ k230.OverlayChunk.pixels max_size:896
++k230.WatchStatus.timezone max_size:32
+diff --git a/src/pebble/k230_protocol.proto b/src/pebble/k230_protocol.proto
+index c6106a1..6268d22 100644
+--- a/src/pebble/k230_protocol.proto
++++ b/src/pebble/k230_protocol.proto
+@@ -17,6 +17,7 @@ message NrfToK230 {
+     OverlayClear overlay_clear = 9;
+     OverlayRemove overlay_remove = 10;
+     OverlayClearAll overlay_clear_all = 11;
++    WatchStatus watch_status = 12;
+   }
+ }
+ 
+@@ -89,6 +90,16 @@ message OverlayRemove {
+ 
+ message OverlayClearAll {}
+ 
++// Sent when the link opens and when any of it changes. What the watch does not know is left out.
++message WatchStatus {
++  optional uint32 utc_time = 1;
++  // Name in the tz database, e.g. Europe/Paris
++  optional string timezone = 2;
++  optional uint32 battery_percent = 3;
++  // The charger cable is connected
++  optional bool plugged_in = 4;
++}
++
+ // K230 - nRF messages
+ message K230ToNrf {
+   oneof msg {

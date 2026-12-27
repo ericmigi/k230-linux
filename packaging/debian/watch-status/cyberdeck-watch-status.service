@@ -1,0 +1,13 @@
+[Unit]
+Description=Take over the time and time zone of the watch
+# Also run at boot, for what the watch sent before the path was watched
+After=cyberdeck-watch-status.path
+ConditionPathExists=/run/cyberdeck-service/watch-status
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/cyberdeck-service/cyberdeck-watch-status
+
+[Install]
+WantedBy=multi-user.target

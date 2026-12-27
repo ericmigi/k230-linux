@@ -1,0 +1,5 @@
+#!/bin/sh
+# Battery of the watch, e.g. 80%, or 80%+ on the charger
+f=/run/cyberdeck-service/watch-status
+[ ! -r "$f" ] || awk -F= '$1 == "BATTERY" { b = $2 } $1 == "PLUGGED" { p = $2 }
+    END { if (b != "") print b "%" (p == 1 ? "+" : "") }' "$f"

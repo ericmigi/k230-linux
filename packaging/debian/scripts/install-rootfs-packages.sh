@@ -207,13 +207,29 @@ rm -f "$ROOTFS"/etc/ssh/ssh_host_*
 install -D -m 0644 /dev/stdin "$ROOTFS/etc/systemd/system/ssh.service.d/host-keys.conf" <<'UNIT'
 [Service]
 ExecStartPre=
+# Power cut while they were written leaves empty ones, which ssh-keygen would keep
+ExecStartPre=/usr/bin/find /etc/ssh -maxdepth 1 -type f -name "ssh_host_*" -empty -delete
 ExecStartPre=/usr/bin/ssh-keygen -A
+ExecStartPre=/usr/bin/sync -f /etc/ssh
 ExecStartPre=/usr/sbin/sshd -t
 UNIT
 TERMINAL=$(dirname "$0")/../terminal
 install -m 0644 "$TERMINAL/tmux.conf" "$ROOTFS/etc/tmux.conf"
 install -m 0644 "$TERMINAL/tmux-login.sh" "$ROOTFS/etc/profile.d/tmux-login.sh"
 install -D -m 0755 "$TERMINAL/autologin" "$ROOTFS/usr/local/sbin/autologin"
+# Time zone, clock and battery from the watch. The daemon of the cyberdeck-service package is
+# replaced by the same version with watch-status/daemon.patch; an upgrade of the package puts its own back.
+WATCH=$(dirname "$0")/../watch-status
+[ "$(chroot "$ROOTFS" dpkg-query -W -f='${Version}' cyberdeck-service)" = 0.1+cyberdeck.5-1 ] || \
+    fail "cyberdeck-service changed: rebuild watch-status/cyberdeck_daemon for it"
+install -m 0755 "$WATCH/cyberdeck_daemon" "$ROOTFS/usr/bin/cyberdeck_daemon"
+install -m 0755 "$WATCH/cyberdeck-watch-status" "$ROOTFS/usr/lib/cyberdeck-service/"
+install -D -m 0755 "$WATCH/battery" "$ROOTFS/usr/local/bin/battery"
+install -m 0644 "$WATCH"/cyberdeck-watch-status.path "$WATCH"/cyberdeck-watch-status.service \
+    "$ROOTFS/usr/lib/systemd/system/"
+install -D -m 0644 "$WATCH/runtime-dir.conf" \
+    "$ROOTFS/etc/systemd/system/cyberdeck-service.service.d/runtime-dir.conf"
+chroot "$ROOTFS" systemctl enable cyberdeck-watch-status.path cyberdeck-watch-status.service
 # With the default target too, raise the status line without waiting for the network.
 chroot "$ROOTFS" systemctl enable k230-status-ready-early.service
 # The base image grows the root partition on every boot; do it once.

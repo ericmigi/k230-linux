@@ -6,9 +6,10 @@ out=$1
 vendor=/usr/lib/systemd/system
 
 # Opt-in, by `autologin on`: the screen signs this user in without a password. Only a local
-# account, and never on the serial port.
+# account with a login shell, or the screen would stay without a prompt. Never on the serial port.
 user=$(head -n 1 /etc/cyberdeck/autologin 2>/dev/null || true)
-if [ -n "$user" ] && cut -d: -f1 /etc/passwd | grep -qxF -- "$user"; then
+shell=$(awk -F: -v u="$user" 'u && $1 == u { print $7 }' /etc/passwd)
+if [ -n "$shell" ] && grep -qxF -- "$shell" /etc/shells; then
     mkdir -p "$out/getty@tty1.service.d"
     cat > "$out/getty@tty1.service.d/60-autologin.conf" <<UNIT
 [Service]

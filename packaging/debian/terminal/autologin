@@ -6,8 +6,9 @@ case "${1:-}" in
     on)
         user=${2:-${SUDO_USER:-$(id -un)}}
         # As the boot generator does
-        if ! cut -d: -f1 /etc/passwd | grep -qxF -- "$user"; then
-            echo "autologin: no local user $user" >&2
+        shell=$(awk -F: -v u="$user" '$1 == u { print $7 }' /etc/passwd)
+        if [ -z "$shell" ] || ! grep -qxF -- "$shell" /etc/shells; then
+            echo "autologin: no local user $user who can sign in" >&2
             exit 1
         fi
         mkdir -p "${file%/*}"

@@ -56,9 +56,12 @@ then running `systemctl set-default cyberdeck-console.target` and
 as a separate opt-in Debian package.
 
 Signing in on the Cyberdeck's screen opens tmux (`/etc/tmux.conf`), in a session kept until the
-next boot; `tmux attach` joins it over SSH. `sudo autologin on [USER]` signs the screen in without
-a password from the next boot, `sudo autologin off` asks for it again. It is off by default and
+next boot; `tmux attach` joins it over SSH. `autologin on [USER]` signs the screen in without
+a password from the next boot, `autologin off` asks for it again. It is off by default and
 never applies to SSH or the serial port.
+
+The watch gives Linux its time zone, battery level (`battery`) and, without a network, the time. Its
+zone replaces one set by hand each time the watch connects.
 
 Root signs in over SSH with a key only: put yours in `/root/.ssh/authorized_keys` from the screen or
 the serial port. Its password there is `root` until you change it with `passwd`.

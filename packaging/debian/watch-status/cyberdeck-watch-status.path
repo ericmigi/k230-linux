@@ -1,0 +1,8 @@
+[Unit]
+Description=Status sent by the watch
+
+[Path]
+PathChanged=/run/cyberdeck-service/watch-status
+
+[Install]
+WantedBy=multi-user.target
