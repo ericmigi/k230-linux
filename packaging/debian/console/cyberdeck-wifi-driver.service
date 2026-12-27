@@ -1,0 +1,11 @@
+[Unit]
+Description=Load the Wi-Fi driver early
+# Not through modules-load.d: cyberdeck-service is ordered after that unit.
+DefaultDependencies=no
+Before=shutdown.target
+Conflicts=shutdown.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/sbin/modprobe aic8800_fdrv

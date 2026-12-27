@@ -100,3 +100,53 @@ cat >> "$out/serial-getty@ttyS0.service.d/50-cyberdeck-console.conf" <<'UNIT'
 TTYColumns=80
 TTYRows=24
 UNIT
+
+# Wi-Fi straight after the console: boot is bound by one core, so the network
+# chain leaves sysinit/basic and gets the boot-time CPU share. The bench target
+# runs its own supplicant. NetworkManager is ordered before network.target, so
+# it follows the console only once both rewrites above removed that target.
+[ "$target" = cyberdeck-console.target ] || exit 0
+[ -e "$out/cyberdeck-service.service" ] && [ -e "$out/systemd-user-sessions.service" ] || exit 0
+
+# NetworkManager blocks on hostnamed at startup and D-Bus-activates the dispatcher.
+for unit in dbus.socket dbus.service NetworkManager.service wpa_supplicant.service \
+    systemd-hostnamed.service systemd-hostnamed.socket NetworkManager-dispatcher.service; do
+    mkdir -p "$out/$unit.d"
+    cat > "$out/$unit.d/50-early.conf" <<'UNIT'
+[Unit]
+DefaultDependencies=no
+Before=shutdown.target
+Conflicts=shutdown.target
+UNIT
+done
+echo 'After=systemd-tmpfiles-setup.service' >> "$out/dbus.service.d/50-early.conf"
+# D-Bus activation of the supplicant waits on a busy PID 1; start it outright.
+cat >> "$out/NetworkManager.service.d/50-early.conf" <<'UNIT'
+After=cyberdeck-service.service getty@tty1.service systemd-modules-load.service systemd-tmpfiles-setup.service
+Wants=wpa_supplicant.service
+After=wpa_supplicant.service
+UNIT
+# Each service has its own cgroup with the cpu controller on, so Nice= has no effect.
+for unit in dbus.service NetworkManager.service wpa_supplicant.service systemd-hostnamed.service; do
+    printf '\n[Service]\nStartupCPUWeight=2000\n' >> "$out/$unit.d/50-early.conf"
+done
+# Not part of this image; the drop-ins apply once the applications are installed.
+for unit in blinix-beeper-chat.service cyberdeck-phone-relay.service halcyon-pkjs.service; do
+    mkdir -p "$out/$unit.d"
+    cat > "$out/$unit.d/50-after-network.conf" <<'UNIT'
+[Unit]
+After=NetworkManager.service
+
+[Service]
+StartupCPUWeight=20
+UNIT
+done
+# NetworkManager ignores wlan0 until udev has processed it: settle the network
+# devices ahead of the rest of the coldplug. The second line is systemd 257's.
+mkdir -p "$out/systemd-udev-trigger.service.d"
+cat > "$out/systemd-udev-trigger.service.d/50-net-first.conf" <<'UNIT'
+[Service]
+ExecStart=
+ExecStart=-udevadm trigger --action=add --subsystem-match=net --settle
+ExecStart=-udevadm trigger --type=all --action=add --subsystem-nomatch=net --prioritized-subsystem=module,block,tpmrm,tty,input
+UNIT

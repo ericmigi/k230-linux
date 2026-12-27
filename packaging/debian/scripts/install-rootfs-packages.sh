@@ -181,7 +181,8 @@ chroot "$ROOTFS" systemctl enable \
 chroot "$ROOTFS" systemctl mask e2scrub_reap.service e2scrub_all.timer
 install -D -m 0755 "$(dirname "$0")/../system-generators/cyberdeck-early-console" \
     "$ROOTFS/usr/lib/systemd/system-generators/cyberdeck-early-console"
-for unit in cyberdeck-console.target cyberdeck-continue-boot.service k230-status-ready-early.service; do
+for unit in cyberdeck-console.target cyberdeck-continue-boot.service k230-status-ready-early.service \
+    cyberdeck-wifi-driver.service; do
     install -D -m 0644 "$(dirname "$0")/../console/$unit" "$ROOTFS/usr/lib/systemd/system/$unit"
 done
 # With the default target too, raise the status line without waiting for the network.
