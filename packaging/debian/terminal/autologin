@@ -1,0 +1,25 @@
+#!/bin/sh
+# Sign in on the Cyberdeck's own screen without a password, from the next boot.
+set -eu
+file=/etc/cyberdeck/autologin
+case "${1:-}" in
+    on)
+        user=${2:-${SUDO_USER:-$(id -un)}}
+        # As the boot generator does
+        if ! cut -d: -f1 /etc/passwd | grep -qxF -- "$user"; then
+            echo "autologin: no local user $user" >&2
+            exit 1
+        fi
+        mkdir -p "${file%/*}"
+        printf '%s\n' "$user" > "$file"
+        echo "From the next boot the screen signs in as $user, without a password."
+        ;;
+    off)
+        rm -f "$file"
+        echo "From the next boot the screen asks for a password."
+        ;;
+    *)
+        echo "usage: autologin on [USER] | off" >&2
+        exit 2
+        ;;
+esac

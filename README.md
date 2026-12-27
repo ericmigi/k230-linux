@@ -55,6 +55,11 @@ then running `systemctl set-default cyberdeck-console.target` and
 `systemctl daemon-reload`. The native keyboard daemon is available
 as a separate opt-in Debian package.
 
+Signing in on the Cyberdeck's screen opens tmux (`/etc/tmux.conf`), in a session kept until the
+next boot; `tmux attach` joins it over SSH. `sudo autologin on [USER]` signs the screen in without
+a password from the next boot, `sudo autologin off` asks for it again. It is off by default and
+never applies to SSH or the serial port.
+
 The Cyberdeck profile omits the SDK NNCase/KPU demos, models, OpenCV and
 Python-K230 wheel. Ordinary Python, camera/media, audio, USB and wireless
 packages remain available. The general SDK examples remain selected; only their

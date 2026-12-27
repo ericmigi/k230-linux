@@ -5,6 +5,18 @@ set -eu
 out=$1
 vendor=/usr/lib/systemd/system
 
+# Opt-in, by `autologin on`: the screen signs this user in without a password. Only a local
+# account, and never on the serial port.
+user=$(head -n 1 /etc/cyberdeck/autologin 2>/dev/null || true)
+if [ -n "$user" ] && cut -d: -f1 /etc/passwd | grep -qxF -- "$user"; then
+    mkdir -p "$out/getty@tty1.service.d"
+    cat > "$out/getty@tty1.service.d/60-autologin.conf" <<UNIT
+[Service]
+ExecStart=
+ExecStart=-/sbin/agetty --autologin $user --noreset --noclear - \${TERM}
+UNIT
+fi
+
 # Change service ordering only when an early target has been selected.
 target=$(basename "$(readlink -f /etc/systemd/system/default.target || true)")
 for arg in $(cat /proc/cmdline); do

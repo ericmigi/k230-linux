@@ -171,7 +171,7 @@ APT_PREFERENCES
 chroot "$ROOTFS" apt-get -o APT::Update::Error-Mode=any -o Acquire::Check-Valid-Until=true update
 DEBIAN_FRONTEND=noninteractive chroot "$ROOTFS" apt-get -y --no-install-recommends install \
     cyberdeck-service k230-status-ready k230-sharp-drm k230-kernel-abi \
-    network-manager kbd alsa-utils default-jre-headless
+    network-manager kbd alsa-utils tmux default-jre-headless
 chroot "$ROOTFS" systemctl disable \
     systemd-networkd.service systemd-networkd-wait-online.service systemd-networkd.socket \
     wpa_supplicant.service
@@ -198,6 +198,10 @@ install -m 0644 "$(dirname "$0")/../console/asound.conf" "$ROOTFS/etc/asound.con
 # The base image is set to Shanghai time and Chinese time servers; use UTC and Debian's servers.
 ln -sfn /usr/share/zoneinfo/Etc/UTC "$ROOTFS/etc/localtime"
 sed -i -E '/^(Fallback)?NTP=/d' "$ROOTFS/etc/systemd/timesyncd.conf"
+TERMINAL=$(dirname "$0")/../terminal
+install -m 0644 "$TERMINAL/tmux.conf" "$ROOTFS/etc/tmux.conf"
+install -m 0644 "$TERMINAL/tmux-login.sh" "$ROOTFS/etc/profile.d/tmux-login.sh"
+install -D -m 0755 "$TERMINAL/autologin" "$ROOTFS/usr/local/sbin/autologin"
 # With the default target too, raise the status line without waiting for the network.
 chroot "$ROOTFS" systemctl enable k230-status-ready-early.service
 # The base image grows the root partition on every boot; do it once.
@@ -227,4 +231,4 @@ done
 chroot "$ROOTFS" systemctl enable cyberdeck-selftest.service
 chroot "$ROOTFS" dpkg-query -W -f='${Package} ${Version} ${Architecture}\n' \
     cyberdeck-service k230-status-ready k230-sharp-drm k230-kernel-abi \
-    network-manager kbd alsa-utils default-jre-headless
+    network-manager kbd alsa-utils tmux default-jre-headless
