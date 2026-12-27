@@ -107,6 +107,10 @@ UNIT
 # it follows the console only once both rewrites above removed that target.
 [ "$target" = cyberdeck-console.target ] || exit 0
 [ -e "$out/cyberdeck-service.service" ] && [ -e "$out/systemd-user-sessions.service" ] || exit 0
+# Leave the network alone when NetworkManager has been disabled or masked.
+enabled=/etc/systemd/system/multi-user.target.wants/NetworkManager.service
+[ -e "$enabled" ] || exit 0
+[ "$(readlink -f /etc/systemd/system/NetworkManager.service 2>/dev/null)" != /dev/null ] || exit 0
 
 # NetworkManager blocks on hostnamed at startup and D-Bus-activates the dispatcher.
 for unit in dbus.socket dbus.service NetworkManager.service wpa_supplicant.service \
@@ -156,11 +160,8 @@ ExecStart=
 ExecStart=-udevadm trigger --action=add --subsystem-match=net --settle
 ExecStart=-udevadm trigger --type=all --action=add --subsystem-nomatch=net --prioritized-subsystem=module,block,tpmrm,tty,input
 UNIT
-# Start them from the console target, unless NetworkManager has been disabled.
-enabled=/etc/systemd/system/multi-user.target.wants/NetworkManager.service
-if [ -e "$enabled" ] || [ -L "$enabled" ]; then
-    mkdir -p "$out/cyberdeck-console.target.wants"
-    for unit in cyberdeck-wifi-driver.service NetworkManager.service; do
-        ln -sf "$vendor/$unit" "$out/cyberdeck-console.target.wants/$unit"
-    done
-fi
+# Start them from the console target.
+mkdir -p "$out/cyberdeck-console.target.wants"
+for unit in cyberdeck-wifi-driver.service NetworkManager.service; do
+    ln -sf "$vendor/$unit" "$out/cyberdeck-console.target.wants/$unit"
+done
