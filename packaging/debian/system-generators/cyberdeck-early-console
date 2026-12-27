@@ -8,7 +8,10 @@ vendor=/usr/lib/systemd/system
 # Change service ordering only when an early target has been selected.
 target=$(basename "$(readlink -f /etc/systemd/system/default.target || true)")
 for arg in $(cat /proc/cmdline); do
-    case "$arg" in systemd.unit=*) target=${arg#systemd.unit=} ;; esac
+    case "$arg" in
+        systemd.unit=*) target=${arg#systemd.unit=} ;;
+        systemd.mask=NetworkManager|systemd.mask=NetworkManager.service) nm_masked=1 ;;
+    esac
 done
 case "$target" in
     cyberdeck-console.target|network-bench.target) ;;
@@ -110,7 +113,10 @@ UNIT
 # Leave the network alone when NetworkManager has been disabled or masked.
 enabled=/etc/systemd/system/multi-user.target.wants/NetworkManager.service
 [ -e "$enabled" ] || exit 0
-[ "$(readlink -f /etc/systemd/system/NetworkManager.service 2>/dev/null)" != /dev/null ] || exit 0
+[ -z "${nm_masked:-}" ] || exit 0
+for dir in /etc/systemd/system /run/systemd/system; do
+    [ "$(readlink -f "$dir/NetworkManager.service" 2>/dev/null)" != /dev/null ] || exit 0
+done
 
 # NetworkManager blocks on hostnamed at startup and D-Bus-activates the dispatcher.
 for unit in dbus.socket dbus.service NetworkManager.service wpa_supplicant.service \
