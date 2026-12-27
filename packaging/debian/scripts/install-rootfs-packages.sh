@@ -197,6 +197,9 @@ chroot "$ROOTFS" systemctl enable k230-status-ready-early.service
 install -m 0755 "$(dirname "$0")/../boot/mount_boot.sh" "$ROOTFS/opt/mount_boot.sh"
 # Boot into the console first; cyberdeck-continue-boot starts the rest of the system after it.
 chroot "$ROOTFS" systemctl set-default cyberdeck-console.target
+# Power is cut without a shutdown, so the journal is found unclean on every boot: keep it small.
+install -d "$ROOTFS/etc/systemd/journald.conf.d"
+printf '[Journal]\nSystemMaxUse=50M\n' > "$ROOTFS/etc/systemd/journald.conf.d/50-cyberdeck.conf"
 # Factory self-test: runs only on a card holding /etc/cyberdeck/factory-selftest, and there
 # holds k230-status-ready back until it passes; elsewhere it is skipped at boot
 SELFTEST=$(realpath "$(dirname "$0")/../factory-selftest")
