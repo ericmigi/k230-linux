@@ -184,6 +184,8 @@ install -D -m 0755 "$(dirname "$0")/../system-generators/cyberdeck-early-console
 for unit in cyberdeck-console.target cyberdeck-continue-boot.service; do
     install -D -m 0644 "$(dirname "$0")/../console/$unit" "$ROOTFS/usr/lib/systemd/system/$unit"
 done
+# The base image grows the root partition on every boot; do it once.
+install -m 0755 "$(dirname "$0")/../boot/mount_boot.sh" "$ROOTFS/opt/mount_boot.sh"
 # Preserve the base image's default target. The fast path is selected at boot.
 # Factory self-test: runs only on a card holding /etc/cyberdeck/factory-selftest, and there
 # holds k230-status-ready back until it passes; elsewhere it is skipped at boot
