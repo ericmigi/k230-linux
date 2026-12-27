@@ -182,7 +182,7 @@ chroot "$ROOTFS" systemctl mask e2scrub_reap.service e2scrub_all.timer
 # Generators with nothing to do on this board; each one delays the first unit.
 # Without rc-local and sysv, /etc/rc.local and init.d-only scripts do not run.
 mkdir -p "$ROOTFS/etc/systemd/system-generators"
-for name in tpm2 hibernate-resume gpt-auto system-update rc-local ssh sysv run debug; do
+for name in tpm2 hibernate-resume gpt-auto system-update rc-local ssh sysv; do
     ln -sf /dev/null "$ROOTFS/etc/systemd/system-generators/systemd-$name-generator"
 done
 install -D -m 0755 "$(dirname "$0")/../system-generators/cyberdeck-early-console" \
@@ -195,7 +195,6 @@ done
 chroot "$ROOTFS" systemctl enable k230-status-ready-early.service
 # The base image grows the root partition on every boot; do it once.
 install -m 0755 "$(dirname "$0")/../boot/mount_boot.sh" "$ROOTFS/opt/mount_boot.sh"
-# Preserve the base image's default target. The fast path is selected at boot.
 # Factory self-test: runs only on a card holding /etc/cyberdeck/factory-selftest, and there
 # holds k230-status-ready back until it passes; elsewhere it is skipped at boot
 SELFTEST=$(realpath "$(dirname "$0")/../factory-selftest")
