@@ -2,6 +2,7 @@
 Description=Boot partition
 
 [Mount]
-What=/dev/disk/by-label/boot
+# Not by label: a second card in a USB reader carries the same label.
+What=/dev/mmcblk0p1
 Where=/boot
 Type=ext4
