@@ -120,9 +120,15 @@ Conflicts=shutdown.target
 UNIT
 done
 echo 'After=systemd-tmpfiles-setup.service' >> "$out/dbus.service.d/50-early.conf"
+for unit in dbus.socket systemd-hostnamed.socket; do
+    echo 'Before=sockets.target' >> "$out/$unit.d/50-early.conf"
+done
+# Without an ordering the supplicant would run ahead of the console.
+echo 'After=cyberdeck-service.service' >> "$out/wpa_supplicant.service.d/50-early.conf"
+# Not after getty: that follows rc-local, which follows network.target.
 # D-Bus activation of the supplicant waits on a busy PID 1; start it outright.
 cat >> "$out/NetworkManager.service.d/50-early.conf" <<'UNIT'
-After=cyberdeck-service.service getty@tty1.service systemd-modules-load.service systemd-tmpfiles-setup.service
+After=cyberdeck-service.service systemd-modules-load.service systemd-tmpfiles-setup.service
 Wants=wpa_supplicant.service
 After=wpa_supplicant.service
 UNIT
@@ -150,3 +156,11 @@ ExecStart=
 ExecStart=-udevadm trigger --action=add --subsystem-match=net --settle
 ExecStart=-udevadm trigger --type=all --action=add --subsystem-nomatch=net --prioritized-subsystem=module,block,tpmrm,tty,input
 UNIT
+# Start them from the console target, unless NetworkManager has been disabled.
+enabled=/etc/systemd/system/multi-user.target.wants/NetworkManager.service
+if [ -e "$enabled" ] || [ -L "$enabled" ]; then
+    mkdir -p "$out/cyberdeck-console.target.wants"
+    for unit in cyberdeck-wifi-driver.service NetworkManager.service; do
+        ln -sf "$vendor/$unit" "$out/cyberdeck-console.target.wants/$unit"
+    done
+fi

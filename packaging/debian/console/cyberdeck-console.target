@@ -2,4 +2,3 @@
 Description=Start the Cyberdeck local console
 DefaultDependencies=no
 Wants=cyberdeck-continue-boot.service k230-status-ready-early.service
-Wants=cyberdeck-wifi-driver.service NetworkManager.service
