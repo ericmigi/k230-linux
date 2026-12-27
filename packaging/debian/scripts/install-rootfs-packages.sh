@@ -203,6 +203,9 @@ for unit in boot.mount boot.automount; do
     install -D -m 0644 "$(dirname "$0")/../boot/$unit" "$ROOTFS/usr/lib/systemd/system/$unit"
 done
 chroot "$ROOTFS" systemctl enable boot.automount
+# The Cyberdeck has no camera; udev would load the ISP and sensor stack on every boot.
+printf 'blacklist %s\n' vvcam_video vvcam_isp_subdev vvcam_vb vvcam_mipi vvcam_isp nonai2d \
+    > "$ROOTFS/etc/modprobe.d/cyberdeck-no-camera.conf"
 # Boot into the console first; cyberdeck-continue-boot starts the rest of the system after it.
 chroot "$ROOTFS" systemctl set-default cyberdeck-console.target
 # Power is cut without a shutdown, so the journal is found unclean on every boot: keep it small.
