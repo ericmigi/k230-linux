@@ -171,7 +171,7 @@ APT_PREFERENCES
 chroot "$ROOTFS" apt-get -o APT::Update::Error-Mode=any -o Acquire::Check-Valid-Until=true update
 DEBIAN_FRONTEND=noninteractive chroot "$ROOTFS" apt-get -y --no-install-recommends install \
     cyberdeck-service k230-status-ready k230-sharp-drm k230-kernel-abi \
-    network-manager kbd default-jre-headless
+    network-manager kbd alsa-utils default-jre-headless
 chroot "$ROOTFS" systemctl disable \
     systemd-networkd.service systemd-networkd-wait-online.service systemd-networkd.socket \
     wpa_supplicant.service
@@ -191,6 +191,10 @@ for unit in cyberdeck-console.target cyberdeck-continue-boot.service k230-status
     cyberdeck-wifi-driver.service; do
     install -D -m 0644 "$(dirname "$0")/../console/$unit" "$ROOTFS/usr/lib/systemd/system/$unit"
 done
+install -D -m 0644 -t "$ROOTFS/usr/share/consolefonts" "$(dirname "$0")"/../console/*.psf
+install -D -m 0644 "$(dirname "$0")/../console/getty-font.conf" \
+    "$ROOTFS/etc/systemd/system/getty@.service.d/font.conf"
+install -m 0644 "$(dirname "$0")/../console/asound.conf" "$ROOTFS/etc/asound.conf"
 # With the default target too, raise the status line without waiting for the network.
 chroot "$ROOTFS" systemctl enable k230-status-ready-early.service
 # The base image grows the root partition on every boot; do it once.
@@ -220,4 +224,4 @@ done
 chroot "$ROOTFS" systemctl enable cyberdeck-selftest.service
 chroot "$ROOTFS" dpkg-query -W -f='${Package} ${Version} ${Architecture}\n' \
     cyberdeck-service k230-status-ready k230-sharp-drm k230-kernel-abi \
-    network-manager kbd default-jre-headless
+    network-manager kbd alsa-utils default-jre-headless

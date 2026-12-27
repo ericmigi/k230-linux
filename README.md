@@ -48,8 +48,8 @@ The Debian image boots into `cyberdeck-console.target`, which
 prioritizes the local keyboard and tty1 login, then starts the regular graphical
 target and its services. `systemctl set-default graphical.target` restores the
 original ordering. The factory card still runs its self-test before signaling
-ready. A bench can try this on the existing card by installing the files under
-`packaging/debian/console/` into `/usr/lib/systemd/system/` and the
+ready. A bench can try this on the existing card by installing the `.target`
+and `.service` files under `packaging/debian/console/` into `/usr/lib/systemd/system/` and the
 `cyberdeck-early-console` generator into `/usr/lib/systemd/system-generators/`,
 then running `systemctl set-default cyberdeck-console.target` and
 `systemctl daemon-reload`. The native keyboard daemon is available
