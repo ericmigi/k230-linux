@@ -72,7 +72,7 @@ echo -e "Fix\n" | parted ---pretend-input-tty ${bootddev} print
 sd_size=$(parted ${bootddev} print | grep ${bootddev} | cut -d: -f2)
 parted ${bootddev} resizepart 2 ${sd_size}; resize2fs ${bootddev}p2
 mount ${bootddev}p1 /boot
-[ -f /etc/fw_env.config ] || echo "${bootddev}   0x1e0000 0x10000" >/etc/fw_env.config
+[ -f /etc/fw_env.config ] || echo "${bootddev}   0x300000 0x2000" >/etc/fw_env.config
 EOF
 chmod a+x /opt/mount_boot.sh
 cat >/etc/systemd/system/mount_boot.service <<EOF
