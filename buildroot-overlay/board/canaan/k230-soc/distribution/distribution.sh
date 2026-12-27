@@ -207,7 +207,7 @@ distribution_rootfs_replace() (
     cp "${target_dir}/bin/k230_iomux.py" "$ROOTFS_DIR/bin/"
     cat "${target_dir}/etc/version/release_version" >> "$ROOTFS_DIR/etc/issue"
 
-    echo '[ -f /etc/fw_env.config ] || echo "${bootddev}   0x1e0000 0x10000" >/etc/fw_env.config' >> "$ROOTFS_DIR/opt/mount_boot.sh"
+    echo '[ -f /etc/fw_env.config ] || echo "${bootddev}   0x300000 0x2000" >/etc/fw_env.config' >> "$ROOTFS_DIR/opt/mount_boot.sh"
     cp "${target_dir}/usr/bin/fw_setenv" "$ROOTFS_DIR/usr/bin/"
     cp "${target_dir}/usr/bin/fw_printenv" "$ROOTFS_DIR/usr/bin/"
     cp "${target_dir}"/usr/lib/libubootenv.so* "$ROOTFS_DIR/usr/lib/"

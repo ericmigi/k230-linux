@@ -9,4 +9,4 @@ if [ ! -e "$resized" ]; then
     parted ${bootddev} resizepart 2 ${sd_size}; resize2fs ${bootddev}p2 && touch "$resized"
 fi
 mount ${bootddev}p1 /boot
-[ -f /etc/fw_env.config ] || echo "${bootddev}   0x1e0000 0x10000" >/etc/fw_env.config
+[ -f /etc/fw_env.config ] || echo "${bootddev}   0x300000 0x2000" >/etc/fw_env.config
