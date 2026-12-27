@@ -230,7 +230,7 @@ gen_env_bin()
 		k230_canmv_01studio_defconfig)
 			# Zero delay still checks for a pending serial key before booting.
 			sed -e 's/^bootcmd=.*/bootcmd=run blinux;/' -e 's/^bootdelay=.*/bootdelay=0/' "${default_env_file}" > "${sd_env}"
-			echo 'bootargs=root=/dev/mmcblk0p2 rw rootwait rootfstype=ext4 console=ttyS0,115200 loglevel=4 systemd.show_status=false' >> "${sd_env}"
+			echo 'bootargs=root=/dev/mmcblk0p2 rw rootwait rootfstype=ext4 console=ttyS0,115200 loglevel=4 systemd.show_status=false pty.legacy_count=0' >> "${sd_env}"
 			cat "${env_dir}/cyberdeck-fast.env" >> "${sd_env}"
 			;;
 		k230d_canmv_ilp32_defconfig|BPI-CanMV-K230D-Zero_ilp32_defconfig)
