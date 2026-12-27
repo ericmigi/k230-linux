@@ -1,5 +1,6 @@
 #!/bin/bash
 # The base image's script, changed to grow the root partition on the first boot only.
+# /boot is mounted by boot.automount.
 # Delete the stamp to grow it again, e.g. after copying the card to a larger one.
 bootddev=$(cat /proc/cmdline  | sed  -n  "s#root=\(\/dev\/mmcblk[0-9]\).*#\1#p" )
 resized=/var/lib/mount_boot.resized
@@ -13,5 +14,4 @@ if [ ! -e "$resized" ]; then
     left=$(( $(cat /sys/block/$d/size) - $(cat /sys/block/$d/${d}p2/start) - $(cat /sys/block/$d/${d}p2/size) ))
     resize2fs ${bootddev}p2 && [ "$left" -lt 4096 ] && touch "$resized"
 fi
-mount ${bootddev}p1 /boot
 [ -f /etc/fw_env.config ] || echo "${bootddev}   0x300000 0x2000" >/etc/fw_env.config

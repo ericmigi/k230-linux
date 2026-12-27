@@ -195,6 +195,14 @@ done
 chroot "$ROOTFS" systemctl enable k230-status-ready-early.service
 # The base image grows the root partition on every boot; do it once.
 install -m 0755 "$(dirname "$0")/../boot/mount_boot.sh" "$ROOTFS/opt/mount_boot.sh"
+install -d "$ROOTFS/etc/systemd/system/mount_boot.service.d"
+printf '[Unit]\nConditionPathExists=!/var/lib/mount_boot.resized\n' \
+    > "$ROOTFS/etc/systemd/system/mount_boot.service.d/50-once.conf"
+# /boot is mounted on first use and released when idle.
+for unit in boot.mount boot.automount; do
+    install -D -m 0644 "$(dirname "$0")/../boot/$unit" "$ROOTFS/usr/lib/systemd/system/$unit"
+done
+chroot "$ROOTFS" systemctl enable boot.automount
 # Boot into the console first; cyberdeck-continue-boot starts the rest of the system after it.
 chroot "$ROOTFS" systemctl set-default cyberdeck-console.target
 # Power is cut without a shutdown, so the journal is found unclean on every boot: keep it small.

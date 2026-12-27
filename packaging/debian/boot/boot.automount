@@ -1,0 +1,10 @@
+[Unit]
+Description=Boot partition, mounted on first use
+# Power is cut without a shutdown: an idle /boot is unmounted, so it is found clean.
+
+[Automount]
+Where=/boot
+TimeoutIdleSec=60
+
+[Install]
+WantedBy=local-fs.target

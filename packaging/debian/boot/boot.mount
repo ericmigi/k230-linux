@@ -1,0 +1,7 @@
+[Unit]
+Description=Boot partition
+
+[Mount]
+What=/dev/disk/by-label/boot
+Where=/boot
+Type=ext4
