@@ -195,6 +195,9 @@ install -D -m 0644 -t "$ROOTFS/usr/share/consolefonts" "$(dirname "$0")"/../cons
 install -D -m 0644 "$(dirname "$0")/../console/getty-font.conf" \
     "$ROOTFS/etc/systemd/system/getty@.service.d/font.conf"
 install -m 0644 "$(dirname "$0")/../console/asound.conf" "$ROOTFS/etc/asound.conf"
+# The base image is set to Shanghai time and Chinese time servers; use UTC and Debian's servers.
+ln -sfn /usr/share/zoneinfo/Etc/UTC "$ROOTFS/etc/localtime"
+sed -i -E '/^(Fallback)?NTP=/d' "$ROOTFS/etc/systemd/timesyncd.conf"
 # With the default target too, raise the status line without waiting for the network.
 chroot "$ROOTFS" systemctl enable k230-status-ready-early.service
 # The base image grows the root partition on every boot; do it once.
