@@ -51,7 +51,8 @@ original ordering. The factory card still runs its self-test before signaling
 ready. A bench can try this on the existing card by installing the files under
 `packaging/debian/console/` into `/usr/lib/systemd/system/` and the
 `cyberdeck-early-console` generator into `/usr/lib/systemd/system-generators/`,
-then running `systemctl daemon-reload`. The native keyboard daemon is available
+then running `systemctl set-default cyberdeck-console.target` and
+`systemctl daemon-reload`. The native keyboard daemon is available
 as a separate opt-in Debian package.
 
 The Cyberdeck profile omits the SDK NNCase/KPU demos, models, OpenCV and
