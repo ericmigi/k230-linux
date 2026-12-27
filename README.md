@@ -44,7 +44,7 @@ Regenerate the compressed artifact when replacing `/Image` manually, or
 select the plain kernel. Both files are generated together during an image
 build.
 
-On the Debian root filesystem, `systemctl set-default cyberdeck-console.target`
+The Debian image boots into `cyberdeck-console.target`, which
 prioritizes the local keyboard and tty1 login, then starts the regular graphical
 target and its services. `systemctl set-default graphical.target` restores the
 original ordering. The factory card still runs its self-test before signaling
