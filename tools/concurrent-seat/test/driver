@@ -1,0 +1,18 @@
+#!/bin/sh
+set -eu
+unit=cyberdeck-service.service
+for i in $(seq 1 100); do systemctl is-active -q "$unit" && break; sleep .1; done
+systemctl is-active "$unit"
+pid=$(cat /run/ready)
+test "$pid" = "$(systemctl show "$unit" -P MainPID)"
+dest=$(systemctl show "$unit" -P ControlGroup)
+test "$(wc -l <"/sys/fs/cgroup$dest/cgroup.procs")" -eq 2
+touch /run/adopted
+for i in $(seq 1 100); do [ -s /run/input ] && break; sleep .01; done
+test "$(cat /run/input)" = before
+systemctl stop "$unit"
+test ! -d "/proc/$pid"
+systemctl start "$unit"
+test "$pid" != "$(systemctl show "$unit" -P MainPID)"
+systemctl stop "$unit"
+echo 'systemd adopted original parent and child, retained buffered pty input, stopped and restarted'

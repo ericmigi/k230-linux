@@ -1,0 +1,27 @@
+#!/bin/sh
+set -eu
+lib=/usr/local/libexec/k230-seat
+# Reap unclaimed origins when the manager reaches a terminal boot state.
+# Normal startup can take as long as it needs. An adopted unit keeps
+# its main PID and all migrated processes when this watchdog wakes.
+(
+    while [ ! -e /run/k230-seat/tty1.claimed ] || [ ! -e /run/k230-seat/keyboard.claimed ]; do
+        sleep 2
+        mode=$(systemctl is-system-running 2>/dev/null) || :
+        case "$mode" in
+            running|degraded|maintenance|stopping) break ;;
+        esac
+    done
+    "$lib/seat" expire tty1
+    "$lib/seat" expire keyboard
+) &
+module=/lib/modules/$(uname -r)/updates/sharp-drm.ko
+[ ! -f "$module" ] || /usr/sbin/insmod "$module" || :
+for i in $(seq 1 100); do
+    if [ -c /dev/tty1 ] && [ -c /dev/uinput ] && [ -c /dev/ttyS2 ] && [ -c /dev/dri/card0 ]; then
+        "$lib/seat" early keyboard
+        "$lib/seat" early tty1
+        exit 0
+    fi
+    sleep .02
+done

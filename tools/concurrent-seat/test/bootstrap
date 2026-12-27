@@ -1,0 +1,32 @@
+#!/bin/sh
+set -eu
+mount -t cgroup2 none /sys/fs/cgroup
+mkdir -p /usr/local/libexec/k230-seat /run/k230-seat /etc/systemd/system/basic.target.wants
+cp /src/seat /usr/local/libexec/k230-seat/
+cat >/usr/local/libexec/k230-seat/start <<'CMD'
+#!/bin/sh
+set -eu
+[ "$2" = - ] || echo "$$" >"$2/cgroup.procs"
+exec /usr/bin/python3 /receipt.py
+CMD
+chmod +x /usr/local/libexec/k230-seat/start
+cp /src/test/receipt.py /receipt.py
+cat > /etc/systemd/system/cyberdeck-service.service <<'UNIT'
+[Unit]
+DefaultDependencies=no
+Before=basic.target
+[Service]
+Type=forking
+ExecStart=/usr/local/libexec/k230-seat/seat adopt keyboard
+PIDFile=/run/k230-seat/keyboard.pid
+ExecStopPost=/usr/local/libexec/k230-seat/seat cleanup keyboard
+CapabilityBoundingSet=CAP_SYS_TTY_CONFIG
+DeviceAllow=/dev/tty rw
+UNIT
+ln -s ../cyberdeck-service.service /etc/systemd/system/basic.target.wants/
+# Python is optional in the target. The host fixture uses it for a real pty.
+cp /src/test/driver /usr/local/bin/
+cd /
+/usr/local/libexec/k230-seat/seat early keyboard
+while [ ! -e /run/ready ]; do sleep .01; done
+exec /lib/systemd/systemd --unit=basic.target

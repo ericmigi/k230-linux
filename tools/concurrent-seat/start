@@ -1,0 +1,31 @@
+#!/bin/sh
+set -eu
+umask 022
+if [ "$2" != - ]; then
+    echo "$$" >"$2/cgroup.procs"
+fi
+case "$1" in
+    tty1)
+        if [ "$2" = - ]; then
+            exec /usr/local/libexec/k230-seat/tty-owner /sbin/agetty --hangup -o '-- \u' --noclear tty1 linux
+        fi
+        exec /usr/local/libexec/k230-seat/tty-owner /sbin/agetty -o '-- \u' --noreset --noclear tty1 linux ;;
+    keyboard)
+        export RUNTIME_DIRECTORY=/run/cyberdeck-service STATE_DIRECTORY=/var/lib/cyberdeck-service
+        export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-riscv64
+        set -- "$2" /usr/lib/cyberdeck-service-native/cyberdeck_daemon --native-uart --uart=/dev/ttyS2 --uinput=/dev/uinput --display=/dev/dri/card0 --net-result-socket=/run/cyberdeck-service/net-result.sock
+        if [ "$1" != - ]; then
+            fifo=/run/k230-seat/keyboard.log-pipe
+            mkfifo -m 0600 "$fifo"
+            /usr/bin/setpriv --reuid=65534 --regid=65534 --clear-groups --bounding-set=-all \
+                --inh-caps=-all --ambient-caps=-all --no-new-privs \
+                /usr/bin/logger --socket-errors=off -t cyberdeck-service <"$fifo" &
+            exec >"$fifo" 2>&1
+            rm "$fifo"
+            exec /usr/local/libexec/k230-seat/keyboard-guard "$@"
+        fi
+        shift
+        exec "$@"
+        ;;
+    *) exit 2 ;;
+esac

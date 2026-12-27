@@ -1,0 +1,35 @@
+#!/bin/sh
+set -eu
+mount -t cgroup2 none /sys/fs/cgroup
+mkdir -p /usr/local/libexec/k230-seat /run/k230-seat /etc/systemd/system/basic.target.wants
+/src/install
+echo 'TEST_ADMISSION_CLOSED' >/run/nologin
+useradd -m -u 1000 -s /bin/sh seattest
+echo 'seattest:fixture-only-test' | chpasswd
+# Debian normal PAM login may load the optional motd modules.
+cat >/etc/systemd/system/getty@tty1.service <<'UNIT'
+[Unit]
+DefaultDependencies=no
+Before=basic.target
+[Service]
+Type=forking
+ExecStart=/usr/local/libexec/k230-seat/seat adopt tty1
+PIDFile=/run/k230-seat/tty1.pid
+ExecStopPost=/usr/local/libexec/k230-seat/seat cleanup tty1
+StandardInput=null
+TTYReset=no
+TTYVHangup=no
+TTYVTDisallocate=no
+UNIT
+ln -s ../getty@tty1.service /etc/systemd/system/basic.target.wants/
+/usr/bin/python3 /src/test/terminal.py >/run/terminal-log 2>&1 &
+while [ ! -e /dev/tty1 ]; do sleep .01; done
+/usr/local/libexec/k230-seat/seat early tty1
+while [ ! -e /run/terminal-ready ]; do sleep .01; done
+# Model logind placing login in an independent session scope before adoption.
+read -r owner ticks < /run/k230-seat/tty1.early
+login=$(cat "/proc/$owner/task/$owner/children")
+echo "$login" > /run/proof-login
+mkdir /sys/fs/cgroup/proof-session.scope
+echo "$login" >/sys/fs/cgroup/proof-session.scope/cgroup.procs
+exec /lib/systemd/systemd --unit=basic.target
