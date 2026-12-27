@@ -276,7 +276,11 @@ distribution_rootfs_replace() (
 
     if [ "$distname" = debian ]; then
         local kernel_context="$ROOTFS_STAGE/kernel-context.json"
-        if ! python3 "$K230_SDK_ROOT/packaging/debian/scripts/kernel-context.py" \
+        # K230_KERNEL_CONTEXT reuses the context of the build that made this kernel, for
+        # assembling the image where the kernel tree and compiler are absent.
+        if [ -n "${K230_KERNEL_CONTEXT:-}" ]; then
+            cp "$K230_KERNEL_CONTEXT" "$kernel_context"
+        elif ! python3 "$K230_SDK_ROOT/packaging/debian/scripts/kernel-context.py" \
             --sdk-root "$K230_SDK_ROOT" --conf "$CONF" > "$kernel_context"; then
             print_red "Cannot generate kernel context; preserving the previous SD image"
             exit 1
