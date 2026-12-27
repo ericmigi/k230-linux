@@ -181,9 +181,11 @@ chroot "$ROOTFS" systemctl enable \
 chroot "$ROOTFS" systemctl mask e2scrub_reap.service e2scrub_all.timer
 install -D -m 0755 "$(dirname "$0")/../system-generators/cyberdeck-early-console" \
     "$ROOTFS/usr/lib/systemd/system-generators/cyberdeck-early-console"
-for unit in cyberdeck-console.target cyberdeck-continue-boot.service; do
+for unit in cyberdeck-console.target cyberdeck-continue-boot.service k230-status-ready-early.service; do
     install -D -m 0644 "$(dirname "$0")/../console/$unit" "$ROOTFS/usr/lib/systemd/system/$unit"
 done
+# With the default target too, raise the status line without waiting for the network.
+chroot "$ROOTFS" systemctl enable k230-status-ready-early.service
 # The base image grows the root partition on every boot; do it once.
 install -m 0755 "$(dirname "$0")/../boot/mount_boot.sh" "$ROOTFS/opt/mount_boot.sh"
 # Preserve the base image's default target. The fast path is selected at boot.

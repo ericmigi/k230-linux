@@ -1,0 +1,16 @@
+[Unit]
+Description=Mark K230 status ready early in boot
+DefaultDependencies=no
+# A factory card reports ready only after its self-test passes.
+ConditionPathExists=!/etc/cyberdeck/factory-selftest
+After=local-fs.target
+Conflicts=shutdown.target
+Before=shutdown.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/k230-status-ready 1
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target
