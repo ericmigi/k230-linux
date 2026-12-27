@@ -6,7 +6,8 @@ resized=/var/lib/mount_boot.resized
 if [ ! -e "$resized" ]; then
     echo -e "Fix\n" | parted ---pretend-input-tty ${bootddev} print
     sd_size=$(parted ${bootddev} print | grep ${bootddev} | cut -d: -f2)
-    parted ${bootddev} resizepart 2 ${sd_size}; resize2fs ${bootddev}p2 && touch "$resized"
+    # Stamp only when both steps worked, so a failed grow is retried on the next boot.
+    parted ${bootddev} resizepart 2 ${sd_size} && resize2fs ${bootddev}p2 && touch "$resized"
 fi
 mount ${bootddev}p1 /boot
 [ -f /etc/fw_env.config ] || echo "${bootddev}   0x300000 0x2000" >/etc/fw_env.config
