@@ -198,6 +198,18 @@ install -m 0644 "$(dirname "$0")/../console/asound.conf" "$ROOTFS/etc/asound.con
 # The base image is set to Shanghai time and Chinese time servers; use UTC and Debian's servers.
 ln -sfn /usr/share/zoneinfo/Etc/UTC "$ROOTFS/etc/localtime"
 sed -i -E '/^(Fallback)?NTP=/d' "$ROOTFS/etc/systemd/timesyncd.conf"
+# The base image lets root, whose password is public, in over the network. Read before its own setting.
+install -D -m 0644 /dev/stdin "$ROOTFS/etc/ssh/sshd_config.d/10-root-key-only.conf" <<'SSHD'
+PermitRootLogin prohibit-password
+SSHD
+# Its SSH host keys are the same on every card, so anyone has them; each card makes its own once.
+rm -f "$ROOTFS"/etc/ssh/ssh_host_*
+install -D -m 0644 /dev/stdin "$ROOTFS/etc/systemd/system/ssh.service.d/host-keys.conf" <<'UNIT'
+[Service]
+ExecStartPre=
+ExecStartPre=/usr/bin/ssh-keygen -A
+ExecStartPre=/usr/sbin/sshd -t
+UNIT
 TERMINAL=$(dirname "$0")/../terminal
 install -m 0644 "$TERMINAL/tmux.conf" "$ROOTFS/etc/tmux.conf"
 install -m 0644 "$TERMINAL/tmux-login.sh" "$ROOTFS/etc/profile.d/tmux-login.sh"

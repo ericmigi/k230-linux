@@ -60,6 +60,9 @@ next boot; `tmux attach` joins it over SSH. `sudo autologin on [USER]` signs the
 a password from the next boot, `sudo autologin off` asks for it again. It is off by default and
 never applies to SSH or the serial port.
 
+Root signs in over SSH with a key only: put yours in `/root/.ssh/authorized_keys` from the screen or
+the serial port. Its password there is `root` until you change it with `passwd`.
+
 The Cyberdeck profile omits the SDK NNCase/KPU demos, models, OpenCV and
 Python-K230 wheel. Ordinary Python, camera/media, audio, USB and wireless
 packages remain available. The general SDK examples remain selected; only their
