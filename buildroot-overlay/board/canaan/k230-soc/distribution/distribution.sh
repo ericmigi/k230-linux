@@ -4,6 +4,7 @@
 
 distribution_type="$1"
 BRW_BUILD_DIR=$(realpath "$2")
+[ -z "${K230_KERNEL_CONTEXT:-}" ] || K230_KERNEL_CONTEXT=$(realpath "$K230_KERNEL_CONTEXT")
 CONF=$(basename "$BRW_BUILD_DIR")
 BINARIES_DIR="${BRW_BUILD_DIR}/images"
 K230_SDK_ROOT=$(cd "$(dirname "$(dirname "${BRW_BUILD_DIR}")")" && pwd)

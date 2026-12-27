@@ -111,6 +111,17 @@ and EUR 3. It needs the `hcloud` CLI and an SSH key in the Hetzner project:
 HCLOUD_SSH_KEY=my-key SSH_IDENTITY=~/.ssh/id_ed25519 tools/hetzner-build.sh ccx63 hel1
 ```
 
+The build also brings back `seed.tar.zst`, the part of the buildroot output the
+Debian stage reads. After a change under `packaging/debian` only, assemble a new
+`debian.img.gz` from it in a few minutes on any Docker host, Apple Silicon
+included:
+
+```bash
+tools/debian-rebuild.sh k230-images/seed.tar.zst
+```
+
+A change to the kernel, U-Boot or a buildroot package needs the full build.
+
 ## Install Toolchain and Dependencies
 
 ```bash
