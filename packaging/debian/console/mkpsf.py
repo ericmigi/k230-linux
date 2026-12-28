@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """BDF to a 512-glyph PSF2 console font, with drawn block and braille glyphs: mkpsf.py in.bdf out.psf
 
-blinix-5x8.psf (80x30 on the 400x240 display) and blinix-6x10.psf (66x24) come from 5x8.bdf and
-6x10.bdf of https://gitlab.freedesktop.org/xorg/font/misc-misc, which are in the public domain.
+blinix-5x8.psf (80x30 on the 400x240 display), 6x10 (66x24), 8x13 (50x18) and 10x20 (40x12) come from
+the .bdf of that size of https://gitlab.freedesktop.org/xorg/font/misc-misc, in the public domain.
 """
 import functools, struct, sys
 

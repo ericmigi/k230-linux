@@ -60,6 +60,13 @@ next boot; `tmux attach` joins it over SSH. `autologin on [USER]` signs the scre
 a password from the next boot, `autologin off` asks for it again. It is off by default and
 never applies to SSH or the serial port.
 
+The Linux app of the watch sets both the text size and the automatic sign-in, which it applies at
+once, for the user `autologin` was last set to, else the first user, else root. So whoever holds the
+watch can sign in: a password does not protect Linux from them.
+
+The wheel scrolls the output at the prompt, where any key returns to typing, and moves up and down
+in programs that fill the screen. A click on the touchpad is Enter.
+
 The watch gives Linux its time zone, battery level (`battery`) and, without a network, the time. Its
 zone replaces one set by hand each time the watch connects.
 

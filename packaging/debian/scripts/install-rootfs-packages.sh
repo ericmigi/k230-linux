@@ -192,6 +192,8 @@ for unit in cyberdeck-console.target cyberdeck-continue-boot.service k230-status
     install -D -m 0644 "$(dirname "$0")/../console/$unit" "$ROOTFS/usr/lib/systemd/system/$unit"
 done
 install -D -m 0644 -t "$ROOTFS/usr/share/consolefonts" "$(dirname "$0")"/../console/*.psf
+mkdir -p "$ROOTFS/etc/cyberdeck"
+ln -sfn /usr/share/consolefonts/blinix-6x10.psf "$ROOTFS/etc/cyberdeck/console.psf"
 install -D -m 0644 "$(dirname "$0")/../console/getty-font.conf" \
     "$ROOTFS/etc/systemd/system/getty@.service.d/font.conf"
 install -m 0644 "$(dirname "$0")/../console/asound.conf" "$ROOTFS/etc/asound.conf"

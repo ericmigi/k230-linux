@@ -2,7 +2,7 @@ diff --git a/src/main.cpp b/src/main.cpp
 index 4433c69..57fad88 100644
 --- a/src/main.cpp
 +++ b/src/main.cpp
-@@ -1190,6 +1190,27 @@ static bool emit_formatted_keypress(UInputDevice& uinput, const ConsoleKeymapMan
+@@ -1190,6 +1190,32 @@ static bool emit_formatted_keypress(UInputDevice& uinput, const ConsoleKeymapMan
  }
  
  // Signal mask for SIGINT/SIGTERM — used with sigtimedwait()
@@ -18,9 +18,13 @@ index 4433c69..57fad88 100644
 +        clock_gettime(CLOCK_BOOTTIME, &up);
 +        file << "BOOTED_AT=" << status.utc_time - up.tv_sec << '\n';
 +    }
-+    if (status.has_timezone) file << "TIMEZONE=" << status.timezone << '\n';
++    // It may come from the phone, and must not add lines
++    if (status.has_timezone && !strpbrk(status.timezone, "\r\n"))
++        file << "TIMEZONE=" << status.timezone << '\n';
 +    if (status.has_battery_percent) file << "BATTERY=" << status.battery_percent << '\n';
 +    if (status.has_plugged_in) file << "PLUGGED=" << status.plugged_in << '\n';
++    if (status.has_text_size) file << "TEXT_SIZE=" << status.text_size << '\n';
++    if (status.has_auto_sign_in) file << "AUTO_SIGN_IN=" << status.auto_sign_in << '\n';
 +    file.close();
 +    if (!file || rename(next.c_str(), kFile) != 0) {
 +        fprintf(stderr, "Cannot write %s: %s\n", kFile, strerror(errno));
@@ -30,7 +34,7 @@ index 4433c69..57fad88 100644
  static sigset_t g_sigmask;
  
  static bool check_signal() {
-@@ -1315,6 +1331,10 @@ int main(int argc, char** argv) {
+@@ -1315,6 +1336,10 @@ int main(int argc, char** argv) {
                  display.clear_all_overlays();
                  break;
  
@@ -60,7 +64,7 @@ index c6106a1..6268d22 100644
    }
  }
  
-@@ -89,6 +90,16 @@ message OverlayRemove {
+@@ -89,6 +90,20 @@ message OverlayRemove {
  
  message OverlayClearAll {}
  
@@ -72,6 +76,10 @@ index c6106a1..6268d22 100644
 +  optional uint32 battery_percent = 3;
 +  // The charger cable is connected
 +  optional bool plugged_in = 4;
++  // Of the terminal: 0 small, 1 normal, 2 large, 3 extra large
++  optional uint32 text_size = 5;
++  // Sign in on the K230's own screen without a password
++  optional bool auto_sign_in = 6;
 +}
 +
  // K230 - nRF messages

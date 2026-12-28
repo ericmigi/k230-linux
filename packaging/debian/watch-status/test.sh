@@ -20,6 +20,18 @@ run "BOOTED_AT=$((booted - 200))\n"; quiet 'slow watch'
 run "BOOTED_AT=$((booted + 5000))\n"
 want=$(($(date +%s) + 5000)); got=${out#date -s @}
 [ $((want - got)) -ge -2 ] && [ $((want - got)) -le 2 ] || { echo "FAIL clock: $out, not $want"; exit 1; }
+f=/usr/share/consolefonts; mkdir -p "$r$f" "$r/etc/cyberdeck"; touch "$r$f/blinix-8x13.psf"
+echo 'root:x:0:0::/root:/bin/bash' > "$r/etc/passwd"; echo /bin/bash > "$r/etc/shells"
+echo 'svc:x:1000:1000::/:/usr/sbin/nologin' >> "$r/etc/passwd"
+run 'TEXT_SIZE=2\n'; [ "$out" = "setfont -C /dev/tty1 $f/blinix-8x13.psf" ] || { echo "FAIL font: $out"; exit 1; }
+for same in 'TEXT_SIZE=2\n' 'TEXT_SIZE=9\n' 'AUTO_SIGN_IN=0\n'; do run "$same"; quiet "$same"; done
+first() { [ "$(echo "$out" | head -n 1)" = "$1" ] || { echo "FAIL $1: $out"; exit 1; }; }
+run 'AUTO_SIGN_IN=1\n'; first 'autologin on root'
+run 'AUTO_SIGN_IN=1\n'; quiet 'same sign-in'
+run 'AUTO_SIGN_IN=0\n'; first 'autologin off'
+echo 'ann:x:1001:1001::/home/ann:/bin/bash' >> "$r/etc/passwd"
+run 'AUTO_SIGN_IN=1\n'; first 'autologin on ann'
+: > "$r/etc/cyberdeck/watch-auto-sign-in"; run 'AUTO_SIGN_IN=0\n'; quiet 'empty after a power cut'
 touch "$r/run/systemd/timesync/synchronized"
 run "BOOTED_AT=$((booted + 5000))\n"; quiet synchronized
 echo ok

@@ -1,10 +1,13 @@
 #!/bin/sh
 # Take over the time zone of the watch and, until a time server answers, its clock if that is ahead:
-# after a cold start Linux goes on from an old time, while the watch may be some minutes slow.
+# after a cold start Linux goes on from an old time, while the watch may be some minutes slow. Also
+# the text size and the automatic sign-in set in the Linux app of the watch.
 set -eu
 root=${1:-}                                             # for test.sh
 status=$root/run/cyberdeck-service/watch-status
 get() { printf '%s\n' "$text" | sed -n "s/^$1=//p"; }
+
+mkdir -p "$root/etc/cyberdeck"
 
 apply() {
     zone=$(get TIMEZONE)
@@ -27,6 +30,51 @@ apply() {
         if [ "$utc" -gt $(($(date +%s) + 2)) ]; then
             ${root:+echo} date -s "@$utc"
         fi
+    fi
+
+    case $(get TEXT_SIZE) in
+        0) font=5x8 ;;
+        1) font=6x10 ;;
+        2) font=8x13 ;;
+        3) font=10x20 ;;
+        *) font= ;;
+    esac
+    font=${font:+/usr/share/consolefonts/blinix-$font.psf}
+    if [ -n "$font" ] && [ -e "$root$font" ] &&
+        [ "$(readlink "$root/etc/cyberdeck/console.psf")" != "$font" ]; then
+        ln -sfn "$font" "$root/etc/cyberdeck/console.psf"
+        ${root:+echo} setfont -C /dev/tty1 "$font" || true
+    fi
+
+    # Only when it changes on the watch, or it would undo `autologin` typed in Linux
+    sign_in=$(get AUTO_SIGN_IN)
+    seen=$root/etc/cyberdeck/watch-auto-sign-in
+    case $sign_in in
+        0|1)
+            # Empty after a power cut
+            last=$(cat "$seen" 2>/dev/null || true)
+            if [ "$sign_in" != "${last:-0}" ] && set_autologin "$sign_in"; then
+                echo "$sign_in" > "$seen"
+            fi
+            ;;
+    esac
+}
+
+# The user `autologin` was last set to, else the first one of a person, else root
+set_autologin() {
+    user=$(awk -F: 'NR == FNR { shells[$0]; next } $3 >= 1000 && $3 < 60000 && $7 in shells { print $1; exit }' \
+        "$root/etc/shells" "$root/etc/passwd")
+    if [ "$1" = 1 ] && [ ! -e "$root/etc/cyberdeck/autologin" ]; then
+        ${root:+echo} autologin on "${user:-root}" || return 1
+    elif [ "$1" = 0 ]; then
+        ${root:+echo} autologin off
+    fi
+    # The boot generator makes it so now, unless somebody is signed in: then login has a child
+    ${root:+echo} systemctl daemon-reload
+    [ -z "$root" ] || return 0
+    pid=$(systemctl show -P MainPID getty@tty1.service)
+    if [ "${pid:-0}" -gt 0 ] && ! pgrep -P "$pid" >/dev/null; then
+        systemctl restart getty@tty1.service
     fi
 }
 
