@@ -1,8 +1,8 @@
 diff --git a/src/main.cpp b/src/main.cpp
-index 4433c69..57fad88 100644
+index c0f10f3..7450100 100644
 --- a/src/main.cpp
 +++ b/src/main.cpp
-@@ -1190,6 +1190,32 @@ static bool emit_formatted_keypress(UInputDevice& uinput, const ConsoleKeymapMan
+@@ -1223,6 +1223,31 @@ static bool emit_formatted_keypress(UInputDevice& uinput, const ConsoleKeymapMan
  }
  
  // Signal mask for SIGINT/SIGTERM — used with sigtimedwait()
@@ -34,7 +34,7 @@ index 4433c69..57fad88 100644
  static sigset_t g_sigmask;
  
  static bool check_signal() {
-@@ -1315,6 +1336,10 @@ int main(int argc, char** argv) {
+@@ -1346,6 +1371,10 @@ int main(int argc, char** argv) {
                  display.clear_all_overlays();
                  break;
  
@@ -46,14 +46,15 @@ index 4433c69..57fad88 100644
                  fprintf(stderr, "K230: unknown msg tag=%u\n",
                      static_cast<unsigned>(msg.which_msg));
 diff --git a/src/pebble/k230_protocol.options b/src/pebble/k230_protocol.options
-index 2aa1b58..af148f6 100644
+index 0ddbed5..43aff2b 100644
 --- a/src/pebble/k230_protocol.options
 +++ b/src/pebble/k230_protocol.options
-@@ -1 +1,2 @@
+@@ -1,2 +1,3 @@
  k230.OverlayChunk.pixels max_size:896
+ k230.NetResult.body max_size:192
 +k230.WatchStatus.timezone max_size:32
 diff --git a/src/pebble/k230_protocol.proto b/src/pebble/k230_protocol.proto
-index c6106a1..6268d22 100644
+index 11b7fe4..9970c28 100644
 --- a/src/pebble/k230_protocol.proto
 +++ b/src/pebble/k230_protocol.proto
 @@ -17,6 +17,7 @@ message NrfToK230 {

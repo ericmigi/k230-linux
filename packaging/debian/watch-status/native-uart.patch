@@ -1,0 +1,989 @@
+diff --git a/Makefile b/Makefile
+index 58d21fb..179422f 100644
+--- a/Makefile
++++ b/Makefile
+@@ -30,10 +30,16 @@ src/jni/uart_jni_bridge.o: src/jni/uart_jni_bridge.cpp src/jni/uart_jni_bridge.h
+ 	$(CXX) $(CPPFLAGS) $(JNI_CPPFLAGS) $(JNI_CXXFLAGS) -fPIC -c -o $@ $<
+ 
+ 
+-src/main.o: src/main.cpp src/jni/uart_jni_bridge.hpp src/pebble/k230_protocol.pb.h
++src/main.o: src/main.cpp src/net_result_socket.hpp src/native_uart.hpp src/jni/uart_jni_bridge.hpp src/pebble/k230_protocol.pb.h
+ 	$(CXX) $(CPPFLAGS) $(JNI_CPPFLAGS) $(JNI_CXXFLAGS) -c -o $@ $<
+ 
+-cyberdeck_daemon: src/main.o src/jni/uart_jni_bridge.o $(PROTO_OBJS)
++src/native_uart.o: src/native_uart.cpp src/native_uart.hpp
++	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -c -o $@ $<
++
++src/net_result_socket.o: src/net_result_socket.cpp src/net_result_socket.hpp
++	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -c -o $@ $<
++
++cyberdeck_daemon: src/main.o src/net_result_socket.o src/native_uart.o src/jni/uart_jni_bridge.o $(PROTO_OBJS)
+ 	$(CXX) $(LDFLAGS) -o $@ $^ $(JNI_LDFLAGS)
+ 
+ src/jni_test_main.o: src/jni_test_main.cpp src/jni/uart_jni_bridge.hpp
+diff --git a/src/jni/uart_jni_bridge.cpp b/src/jni/uart_jni_bridge.cpp
+index 3bcc94a..f410739 100644
+--- a/src/jni/uart_jni_bridge.cpp
++++ b/src/jni/uart_jni_bridge.cpp
+@@ -28,26 +28,58 @@ struct UartJniBridge::Impl {
+     ConnectionCallback disconnected_callback;
+ 
+     std::string jar_path;
++    bool debug_input = false;
+ };
+ 
+-UartJniBridge::UartJniBridge(const std::string& jar_path)
++// The packaged Java protocol runner logs decoded packets and raw UART bytes to its
++// console. Keep native service status and failures on stderr while silencing Java's
++// two PrintStreams before loading the transport or accepting input.
++static bool quiet_java_console(JNIEnv* env) {
++    jclass system = env->FindClass("java/lang/System");
++    if (!system) return false;
++    jclass stream = env->FindClass("java/io/PrintStream");
++    if (!stream) return false;
++    auto constructor = env->GetMethodID(stream, "<init>", "(Ljava/lang/String;)V");
++    if (!constructor) return false;
++    jstring path = env->NewStringUTF("/dev/null");
++    if (!path) return false;
++    jobject sink = env->NewObject(stream, constructor, path);
++    if (!sink || env->ExceptionCheck()) return false;
++    for (const char* name : {"setOut", "setErr"}) {
++        auto setter = env->GetStaticMethodID(system, name, "(Ljava/io/PrintStream;)V");
++        if (!setter) return false;
++        env->CallStaticVoidMethod(system, setter, sink);
++        if (env->ExceptionCheck()) return false;
++    }
++    env->DeleteLocalRef(sink);
++    env->DeleteLocalRef(path);
++    env->DeleteLocalRef(stream);
++    env->DeleteLocalRef(system);
++    return true;
++}
++
++static void report_exception(JNIEnv* env, bool debug_input, const char* operation) {
++    std::cerr << "Java UART bridge failed during " << operation << std::endl;
++    if (debug_input) env->ExceptionDescribe();
++    env->ExceptionClear();
++}
++
++UartJniBridge::UartJniBridge(const std::string& jar_path, bool debug_input)
+     : impl_(std::make_unique<Impl>()) {
+     impl_->jar_path = jar_path;
++    impl_->debug_input = debug_input;
+     g_bridge_instance = this;
+ 
+     // Create JVM
+     JavaVMInitArgs vm_args{};
+-    JavaVMOption options[2];
++    JavaVMOption options[1]{};
+ 
+     // Set classpath
+     std::string classpath = "-Djava.class.path=" + jar_path;
+     options[0].optionString = const_cast<char*>(classpath.c_str());
+ 
+-    // Enable verbose output for debugging
+-    options[1].optionString = const_cast<char*>("-verbose:jni");
+-
+     vm_args.version = JNI_VERSION_1_8;
+-    vm_args.nOptions = 2;
++    vm_args.nOptions = 1;
+     vm_args.options = options;
+     vm_args.ignoreUnrecognized = JNI_FALSE;
+ 
+@@ -76,6 +108,10 @@ UartJniBridge::UartJniBridge(const std::string& jar_path)
+         throw std::runtime_error("Failed to create JVM");
+     }
+ 
++    if (!debug_input && !quiet_java_console(impl_->env)) {
++        throw std::runtime_error("Could not configure private Java UART logging");
++    }
++
+     // Find bridge class
+     impl_->bridge_class = impl_->env->FindClass("io/rebble/libpebblecommon/jni/UartJniBridge");
+     if (!impl_->bridge_class) {
+@@ -176,8 +212,7 @@ bool UartJniBridge::init(const std::string& device_path) {
+     impl_->env->DeleteLocalRef(jdevice_path);
+ 
+     if (impl_->env->ExceptionCheck()) {
+-        impl_->env->ExceptionDescribe();
+-        impl_->env->ExceptionClear();
++        report_exception(impl_->env, impl_->debug_input, "initialization");
+         return false;
+     }
+ 
+@@ -188,8 +223,7 @@ bool UartJniBridge::connect() {
+     jboolean result = impl_->env->CallBooleanMethod(impl_->bridge_obj, impl_->connect_method);
+ 
+     if (impl_->env->ExceptionCheck()) {
+-        impl_->env->ExceptionDescribe();
+-        impl_->env->ExceptionClear();
++        report_exception(impl_->env, impl_->debug_input, "connect");
+         return false;
+     }
+ 
+@@ -200,8 +234,7 @@ void UartJniBridge::disconnect() {
+     impl_->env->CallVoidMethod(impl_->bridge_obj, impl_->disconnect_method);
+ 
+     if (impl_->env->ExceptionCheck()) {
+-        impl_->env->ExceptionDescribe();
+-        impl_->env->ExceptionClear();
++        report_exception(impl_->env, impl_->debug_input, "disconnect");
+     }
+ }
+ 
+@@ -235,8 +268,7 @@ bool UartJniBridge::send_message(uint16_t endpoint, const std::vector<uint8_t>&
+ 
+     bool success = (result == JNI_TRUE);
+     if (env->ExceptionCheck()) {
+-        env->ExceptionDescribe();
+-        env->ExceptionClear();
++        report_exception(env, impl_->debug_input, "send");
+         success = false;
+     }
+ 
+@@ -274,8 +306,7 @@ bool UartJniBridge::send_message_blocking(uint16_t endpoint, const std::vector<u
+ 
+     bool success = (result == JNI_TRUE);
+     if (env->ExceptionCheck()) {
+-        env->ExceptionDescribe();
+-        env->ExceptionClear();
++        report_exception(env, impl_->debug_input, "send");
+         success = false;
+     }
+ 
+diff --git a/src/jni/uart_jni_bridge.hpp b/src/jni/uart_jni_bridge.hpp
+index 2b378c0..fa8cde2 100644
+--- a/src/jni/uart_jni_bridge.hpp
++++ b/src/jni/uart_jni_bridge.hpp
+@@ -34,7 +34,7 @@ public:
+      *
+      * @param jar_path Path to libpebble3-jvm-fat.jar
+      */
+-    explicit UartJniBridge(const std::string& jar_path);
++    explicit UartJniBridge(const std::string& jar_path, bool debug_input = false);
+ 
+     /**
+      * Destructor - cleans up JVM and resources.
+diff --git a/src/main.cpp b/src/main.cpp
+index 4433c69..c0f10f3 100644
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -1,4 +1,6 @@
+ #include "jni/uart_jni_bridge.hpp"
++#include "native_uart.hpp"
++#include "net_result_socket.hpp"
+ 
+ extern "C" {
+ #include "nanopb/pb_decode.h"
+@@ -9,7 +11,9 @@ extern "C" {
+ #include <algorithm>
+ #include <array>
+ #include <atomic>
++#include <bitset>
+ #include <cerrno>
++#include <chrono>
+ #include <cstdint>
+ #include <cstdio>
+ #include <cstdlib>
+@@ -25,6 +29,7 @@ extern "C" {
+ #include <string>
+ #include <string_view>
+ #include <system_error>
++#include <thread>
+ #include <utility>
+ #include <vector>
+ 
+@@ -66,10 +71,13 @@ struct Opts {
+     const char* jar_path = "/tmp/libpebble3-jvm-fat.jar";
+     const char* display_path = nullptr;
+     bool test_mode = false;
++    bool native_uart = false;
++    bool debug_input = false;
++    const char* net_result_socket = nullptr;
+ };
+ 
+ static void print_usage(const char* argv0) {
+-    fprintf(stderr, "Usage: %s --uart=<path> --uinput=<path> [--jar=<path>] [--display=<path>] [--test]\n",
++    fprintf(stderr, "Usage: %s --uart=<path> --uinput=<path> [--jar=<path>] [--display=<path>] [--native-uart [--net-result-socket=<path>]] [--debug-input] [--test]\n",
+         argv0);
+ }
+ 
+@@ -82,12 +90,15 @@ static Opts parse_argv(int argc, char** argv) {
+         {"jar",     required_argument, nullptr, 'j'},
+         {"display", required_argument, nullptr, 'd'},
+         {"test",    no_argument,       nullptr, 't'},
++        {"native-uart", no_argument,   nullptr, 'n'},
++        {"net-result-socket", required_argument, nullptr, 'r'},
++        {"debug-input", no_argument,   nullptr, 'D'},
+         {"help",    no_argument,       nullptr, 'h'},
+         {nullptr,   0,                 nullptr, 0}
+     };
+ 
+     int opt;
+-    while ((opt = getopt_long(argc, argv, "u:i:j:d:th", long_options, nullptr)) != -1) {
++    while ((opt = getopt_long(argc, argv, "u:i:j:d:r:tnDh", long_options, nullptr)) != -1) {
+         switch (opt) {
+             case 'u':
+                 opts.uart_path = optarg;
+@@ -104,6 +115,15 @@ static Opts parse_argv(int argc, char** argv) {
+             case 't':
+                 opts.test_mode = true;
+                 break;
++            case 'n':
++                opts.native_uart = true;
++                break;
++            case 'r':
++                opts.net_result_socket = optarg;
++                break;
++            case 'D':
++                opts.debug_input = true;
++                break;
+             case 'h':
+                 print_usage(argv[0]);
+                 exit(0);
+@@ -113,7 +133,7 @@ static Opts parse_argv(int argc, char** argv) {
+         }
+     }
+ 
+-    if (!opts.uart_path || !opts.uinput_path) {
++    if (!opts.uart_path || !opts.uinput_path || (opts.net_result_socket && !opts.native_uart)) {
+         print_usage(argv[0]);
+         exit(1);
+     }
+@@ -172,7 +192,11 @@ public:
+             return;
+         }
+         fprintf(stderr, "uinput: device created on fd %d\n", fd_);
+-        usleep(200000);
++        ready_at_ = std::chrono::steady_clock::now() + std::chrono::milliseconds(200);
++    }
++
++    void wait_until_ready() const {
++        std::this_thread::sleep_until(ready_at_);
+     }
+ 
+     ~UInputDevice() {
+@@ -185,7 +209,16 @@ public:
+     UInputDevice(const UInputDevice&) = delete;
+     UInputDevice& operator=(const UInputDevice&) = delete;
+ 
++    void release_session_keys() {
++        if (held_keys_.none()) return;
++        for (size_t code = 0; code < held_keys_.size(); ++code) {
++            if (held_keys_[code]) emit_key(static_cast<uint16_t>(code), 0);
++        }
++        emit_sync();
++    }
++
+     void emit_key(uint16_t code, int32_t value) {
++        if (code <= KEY_MAX) held_keys_.set(code, value != 0);
+         emit(EV_KEY, code, value);
+     }
+ 
+@@ -219,6 +252,9 @@ public:
+     }
+ 
+ private:
++    std::chrono::steady_clock::time_point ready_at_{};
++    std::bitset<KEY_MAX + 1> held_keys_;
++
+     void emit(uint16_t type, uint16_t code, int32_t value) {
+         if (fd_ < 0) {
+             return;
+@@ -231,8 +267,7 @@ private:
+         ev.value = value;
+         ssize_t n = write(fd_, &ev, sizeof(ev));
+         if (n < 0) {
+-            fprintf(stderr, "uinput: write failed: %s (fd=%d type=%u code=%u value=%d)\n",
+-                strerror(errno), fd_, type, code, value);
++            fprintf(stderr, "uinput: write failed: %s\n", strerror(errno));
+         }
+     }
+ 
+@@ -1082,7 +1117,8 @@ static bool emit_utf8_entry_as_standard_key(UInputDevice& uinput, const CustomKe
+     return true;
+ }
+ 
+-static bool send_k230_to_nrf(cyberdeck::UartJniBridge& bridge, const k230_K230ToNrf& msg) {
++template <typename Transport>
++static bool send_k230_to_nrf(Transport& bridge, const k230_K230ToNrf& msg) {
+     uint8_t buf[k230_K230ToNrf_size];
+     pb_ostream_t stream = pb_ostream_from_buffer(buf, sizeof(buf));
+     if (!pb_encode(&stream, k230_K230ToNrf_fields, &msg)) {
+@@ -1099,7 +1135,8 @@ static bool send_k230_to_nrf(cyberdeck::UartJniBridge& bridge, const k230_K230To
+     return true;
+ }
+ 
+-static void send_disconnect(cyberdeck::UartJniBridge& bridge) {
++template <typename Transport>
++static void send_disconnect(Transport& bridge) {
+     k230_K230ToNrf msg = k230_K230ToNrf_init_zero;
+     msg.which_msg = k230_K230ToNrf_disconnect_tag;
+     if (send_k230_to_nrf(bridge, msg)) {
+@@ -1142,8 +1179,7 @@ static bool emit_formatted_keypress(UInputDevice& uinput, const ConsoleKeymapMan
+         entry.has_value()) {
+         if (keypress.control || keypress.alt) {
+             fprintf(stderr,
+-                "Formatted keypress unsupported with control/alt custom mapping: base=%u layer=%u\n",
+-                keypress.base_keycode, static_cast<unsigned>(keypress.layer));
++                "Formatted keypress unsupported with custom mapping and modifiers\n");
+             return false;
+         }
+ 
+@@ -1157,9 +1193,7 @@ static bool emit_formatted_keypress(UInputDevice& uinput, const ConsoleKeymapMan
+         }
+ 
+         fprintf(stderr,
+-            "Formatted keypress requires console keymap: base=%u layer=%u reserved=%u\n",
+-            keypress.base_keycode, static_cast<unsigned>(keypress.layer),
+-            entry->reserved_keycode);
++            "Formatted keypress requires console keymap\n");
+         return false;
+     }
+ 
+@@ -1169,8 +1203,7 @@ static bool emit_formatted_keypress(UInputDevice& uinput, const ConsoleKeymapMan
+ 
+     if ((keypress.layer != k230_FormattedLayer_FORMATTED_LAYER_NONE) &&
+         (keypress.layer != k230_FormattedLayer_FORMATTED_LAYER_SHIFT)) {
+-        fprintf(stderr, "Formatted keypress unsupported without keymap entry: base=%u layer=%u\n",
+-            keypress.base_keycode, static_cast<unsigned>(keypress.layer));
++        fprintf(stderr, "Formatted keypress has no supported keymap entry\n");
+         return false;
+     }
+ 
+@@ -1215,12 +1248,7 @@ int main(int argc, char** argv) {
+     DisplayDevice display(opts.display_path);
+     ConsoleKeymapManager keymaps;
+ 
+-    fprintf(stderr, "Creating JNI bridge (JAR: %s)...\n", opts.jar_path);
+-    cyberdeck::UartJniBridge bridge(opts.jar_path);
+-
+-    std::atomic_bool connected{false};
+-
+-    bridge.set_endpoint_callback([&uinput, &display, &keymaps](
++    auto handle_endpoint = [&uinput, &display, &keymaps, debug_input = opts.debug_input](
+         uint16_t endpoint, const std::vector<uint8_t>& data) {
+         if (endpoint != K230_ENDPOINT) {
+             fprintf(stderr, "Ignoring endpoint 0x%04x (%zu bytes)\n", endpoint, data.size());
+@@ -1242,8 +1270,9 @@ int main(int argc, char** argv) {
+         switch (msg.which_msg) {
+             case k230_NrfToK230_keyboard_tag: {
+                 const auto& kb = msg.msg.keyboard;
+-                fprintf(stderr, "Keyboard %u %s\n", kb.keycode,
+-                    kb.is_down ? "down" : "up");
++                if (debug_input) {
++                    fprintf(stderr, "Keyboard %u %s\n", kb.keycode, kb.is_down ? "down" : "up");
++                }
+                 uinput.emit_key(static_cast<uint16_t>(kb.keycode),
+                     kb.is_down ? 1 : 0);
+                 uinput.emit_sync();
+@@ -1252,9 +1281,11 @@ int main(int argc, char** argv) {
+ 
+             case k230_NrfToK230_formatted_keypress_tag: {
+                 const auto& keypress = msg.msg.formatted_keypress;
+-                fprintf(stderr, "Formatted base=%u layer=%u ctrl=%u alt=%u\n",
+-                    keypress.base_keycode, static_cast<unsigned>(keypress.layer),
+-                    keypress.control, keypress.alt);
++                if (debug_input) {
++                    fprintf(stderr, "Formatted base=%u layer=%u ctrl=%u alt=%u\n",
++                        keypress.base_keycode, static_cast<unsigned>(keypress.layer),
++                        keypress.control, keypress.alt);
++                }
+                 if (!emit_formatted_keypress(uinput, keymaps, keypress)) {
+                     fprintf(stderr, "Formatted keypress dropped\n");
+                 }
+@@ -1263,7 +1294,7 @@ int main(int argc, char** argv) {
+ 
+             case k230_NrfToK230_touchpad_tag: {
+                 const auto& tp = msg.msg.touchpad;
+-                fprintf(stderr, "Touchpad %d %d\n", tp.delta_x, tp.delta_y);
++                if (debug_input) fprintf(stderr, "Touchpad %d %d\n", tp.delta_x, tp.delta_y);
+                 if (tp.delta_x != 0) {
+                     uinput.emit_rel(REL_X, tp.delta_x);
+                 }
+@@ -1320,8 +1351,47 @@ int main(int argc, char** argv) {
+                     static_cast<unsigned>(msg.which_msg));
+                 break;
+         }
+-    });
++    };
++
++    if (opts.native_uart) {
++        cyberdeck::NativeUart uart(handle_endpoint, [&uinput] { uinput.release_session_keys(); });
++        uinput.wait_until_ready();
++        if (!uart.open_uart(opts.uart_path)) {
++            perror("Opening native PPoUART");
++            return 1;
++        }
++        cyberdeck::NetResultSocket results([&uart](const cyberdeck::NetResult& result) {
++            k230_K230ToNrf message = k230_K230ToNrf_init_zero;
++            message.which_msg = k230_K230ToNrf_net_result_tag;
++            auto& net = message.msg.net_result;
++            net.request_id = result.request_id;
++            net.http_status = result.http_status;
++            if (result.body.size() > sizeof(net.body.bytes)) return false;
++            net.body.size = static_cast<pb_size_t>(result.body.size());
++            std::copy(result.body.begin(), result.body.end(), net.body.bytes);
++            return send_k230_to_nrf(uart, message);
++        });
++        if (opts.net_result_socket && !results.listen_at(opts.net_result_socket)) {
++            perror("Opening net result socket");
++            return 1;
++        }
++        // Poll UART and blocked signals on the same thread, keeping a single link owner.
++        const timespec no_wait{};
++        while (sigtimedwait(&g_sigmask, nullptr, &no_wait) < 0) {
++            if (!uart.poll_uart(50, results.fd())) {
++                fprintf(stderr, "Native PPoUART closed or failed\n");
++                return 1;
++            }
++            results.service(uart.verified());
++        }
++        if (uart.session_open()) send_disconnect(uart);
++        return 0;
++    }
+ 
++    fprintf(stderr, "Creating JNI bridge (JAR: %s)...\n", opts.jar_path);
++    std::atomic_bool connected{false};
++    cyberdeck::UartJniBridge bridge(opts.jar_path, opts.debug_input);
++    bridge.set_endpoint_callback(handle_endpoint);
+     bridge.set_connected_callback([]() {
+         fprintf(stderr, "UART connected, waiting for PPoG handshake...\n");
+     });
+@@ -1342,6 +1412,8 @@ int main(int argc, char** argv) {
+         return 1;
+     }
+ 
++    // Let uinput settle during JVM initialization before enabling input callbacks.
++    uinput.wait_until_ready();
+     if (!bridge.connect()) {
+         fprintf(stderr, "Failed to connect\n");
+         return 1;
+diff --git a/src/native_uart.cpp b/src/native_uart.cpp
+new file mode 100644
+index 0000000..abf73f7
+--- /dev/null
++++ b/src/native_uart.cpp
+@@ -0,0 +1,232 @@
++#include "native_uart.hpp"
++
++#include <algorithm>
++#include <cerrno>
++#include <cstdio>
++#include <fcntl.h>
++#include <poll.h>
++#include <sys/ioctl.h>
++#include <termios.h>
++#include <unistd.h>
++#include <utility>
++
++namespace cyberdeck {
++namespace {
++using Bytes = NativeUart::Bytes;
++constexpr size_t max_payload = 256;
++constexpr size_t max_encoded = max_payload + 3;
++constexpr uint8_t data_type = 0, ack_type = 1, request_type = 2, complete_type = 3;
++
++Bytes encode(const Bytes& packet) {
++    Bytes wire{0, 0};
++    size_t code_at = 1;
++    uint8_t code = 1;
++    for (uint8_t byte : packet) {
++        if (byte != 0) {
++            wire.push_back(byte);
++            if (++code < 255) continue;
++        }
++        wire[code_at] = code;
++        code_at = wire.size();
++        wire.push_back(0);
++        code = 1;
++    }
++    wire[code_at] = code;
++    wire.push_back(0);
++    return wire;
++}
++
++Bytes decode(const Bytes& frame) {
++    Bytes packet;
++    for (size_t i = 0; i < frame.size();) {
++        const auto code = frame[i++];
++        const size_t count = code - 1;
++        if (count > frame.size() - i) return {};
++        packet.insert(packet.end(), frame.begin() + i, frame.begin() + i + count);
++        i += count;
++        if (code != 255 && i != frame.size()) packet.push_back(0);
++    }
++    return packet.size() <= max_payload + 1 ? packet : Bytes{};
++}
++}
++
++NativeUart::NativeUart(EndpointCallback callback, std::function<void()> session_lost)
++    : callback_(std::move(callback)), session_lost_(std::move(session_lost)) {}
++NativeUart::~NativeUart() {
++    if (fd_ >= 0) close(fd_);
++}
++
++bool NativeUart::open_uart(const char* path) {
++    fd_ = open(path, O_RDWR | O_NOCTTY | O_CLOEXEC | O_NONBLOCK);
++    if (fd_ < 0 || ioctl(fd_, TIOCEXCL) < 0) return false;
++    termios tty{};
++    if (tcgetattr(fd_, &tty) < 0) return false;
++    cfmakeraw(&tty);
++    tty.c_cflag &= ~(CSTOPB | CRTSCTS);
++    tty.c_cflag |= CLOCAL | CREAD;
++    if (cfsetispeed(&tty, B115200) < 0 || cfsetospeed(&tty, B115200) < 0 ||
++        tcsetattr(fd_, TCSANOW, &tty) < 0) return false;
++    return reset();
++}
++
++void NativeUart::discard_session(State state) {
++    if (state_ == State::Open) {
++        session_lost_();
++        fprintf(stderr, "PPoG session closed\n");
++    }
++    state_ = state;
++    verified_ = false;
++    probe_attempts_ = 0;
++    stream_.clear();
++    waiting_ack_.reset();
++    rx_seq_ = tx_seq_ = 0;
++    ++generation_;
++    retry_at_ = Clock::now() + std::chrono::seconds(1);
++}
++
++bool NativeUart::reset() {
++    discard_session(State::RequestSent);
++    return send_packet(request_type, {1});
++}
++
++// The peer accepts a zero-byte DATA payload without changing its PP message stream.
++bool NativeUart::send_probe() {
++    waiting_ack_ = tx_seq_;
++    ++probe_attempts_;
++    retry_at_ = Clock::now() + std::chrono::seconds(1);
++    return send_packet(tx_seq_ << 3);
++}
++
++bool NativeUart::service_timer() {
++    if (Clock::now() < retry_at_) return true;
++    if (state_ != State::Open || probe_attempts_ >= 2) return reset();
++    if (probe_attempts_ || !waiting_ack_) return send_probe();
++    return true;
++}
++
++bool NativeUart::send_packet(uint8_t header, const Bytes& payload) {
++    Bytes packet{header};
++    packet.insert(packet.end(), payload.begin(), payload.end());
++    const auto wire = encode(packet);
++    const auto deadline = Clock::now() + std::chrono::milliseconds(500);
++    for (size_t offset = 0; offset < wire.size();) {
++        const auto n = write(fd_, wire.data() + offset, wire.size() - offset);
++        if (n > 0) {
++            offset += static_cast<size_t>(n);
++            continue;
++        }
++        if (n == 0 || (errno != EAGAIN && errno != EINTR)) return false;
++        if (Clock::now() >= deadline) return false;
++        pollfd pfd{fd_, POLLOUT, 0};
++        if (poll(&pfd, 1, 10) < 0 && errno != EINTR) return false;
++    }
++    return true;
++}
++
++void NativeUart::receive_messages(const Bytes& packet) {
++    stream_.insert(stream_.end(), packet.begin() + 1, packet.end());
++    size_t offset = 0;
++    while (stream_.size() - offset >= 4) {
++        const size_t len = (stream_[offset] << 8) | stream_[offset + 1];
++        if (stream_.size() - offset - 4 < len) break;
++        const uint16_t endpoint = (stream_[offset + 2] << 8) | stream_[offset + 3];
++        const auto begin = stream_.begin() + offset + 4;
++        callback_(endpoint, Bytes(begin, begin + len));
++        offset += 4 + len;
++    }
++    stream_.erase(stream_.begin(), stream_.begin() + offset);
++}
++
++bool NativeUart::receive_packet(const Bytes& packet) {
++    if (packet.empty()) return true;
++    const auto type = packet[0] & 7;
++    const uint8_t seq = packet[0] >> 3;
++    if (type == request_type && seq == 0 && packet.size() == 2 && packet[1] == 1) {
++        discard_session(State::PeerRequested);
++        return send_packet(complete_type, {1, 1});
++    }
++    if (type == complete_type && seq == 0 && state_ != State::Open && packet.size() == 3 &&
++        packet[1] && packet[2]) {
++        if (state_ == State::RequestSent && !send_packet(complete_type, {1, 1})) return false;
++        state_ = State::Open;
++        return send_probe();
++    }
++    if (state_ != State::Open) return true;
++    if (type == ack_type && packet.size() == 1 && waiting_ack_ == seq) {
++        waiting_ack_.reset();
++        tx_seq_ = (seq + 1) % 32;
++        probe_attempts_ = 0;
++        retry_at_ = Clock::now() + std::chrono::seconds(15);
++        if (!verified_) {
++            verified_ = true;
++            fprintf(stderr, "PPoG session opened, ready\n");
++        }
++    } else if (type == data_type) {
++        const bool expected = seq == rx_seq_;
++        if (expected) rx_seq_ = (rx_seq_ + 1) % 32;
++        // Cumulative ACK repeats the last accepted sequence for duplicates and gaps.
++        if (!send_packet((((rx_seq_ + 31) % 32) << 3) | ack_type)) return false;
++        if (expected) {
++            if (!probe_attempts_) retry_at_ = Clock::now() + std::chrono::seconds(15);
++            receive_messages(packet);
++        }
++    }
++    return true;
++}
++
++bool NativeUart::poll_uart(int timeout_ms, int wake_fd) {
++    if (!service_timer()) return false;
++    pollfd fds[] = {{fd_, POLLIN, 0}, {wake_fd, POLLIN, 0}};
++    const int ready = poll(fds, 2, timeout_ms);
++    if (ready < 0) return errno == EINTR;
++    if (!fds[0].revents) return true;
++    if (fds[0].revents & (POLLERR | POLLHUP | POLLNVAL)) return false;
++    uint8_t bytes[1024];
++    const auto n = read(fd_, bytes, sizeof(bytes));
++    if (n < 0) return errno == EINTR || errno == EAGAIN;
++    if (n == 0) return false;
++    for (ssize_t i = 0; i < n; ++i) {
++        if (!bytes[i]) {
++            if (!discard_frame_ && !frame_.empty() && !receive_packet(decode(frame_))) return false;
++            frame_.clear();
++            discard_frame_ = false;
++        } else if (!discard_frame_) {
++            if (frame_.size() == max_encoded) discard_frame_ = true;
++            else frame_.push_back(bytes[i]);
++        }
++    }
++    return true;
++}
++
++// A pending ACK without a probe stops the idle probes, so a failed send starts the link over.
++bool NativeUart::abandon() {
++    reset();
++    return false;
++}
++
++bool NativeUart::send_message_blocking(uint16_t endpoint, const Bytes& data) {
++    if (!session_open() || data.size() > UINT16_MAX) return false;
++    const auto generation = generation_;
++    while (probe_attempts_) {
++        if (!poll_uart(25) || generation != generation_) return false;
++    }
++    Bytes message{static_cast<uint8_t>(data.size() >> 8), static_cast<uint8_t>(data.size()),
++                  static_cast<uint8_t>(endpoint >> 8), static_cast<uint8_t>(endpoint)};
++    message.insert(message.end(), data.begin(), data.end());
++    for (size_t offset = 0; offset < message.size(); offset += max_payload) {
++        const auto end = std::min(message.size(), offset + max_payload);
++        const Bytes payload(message.begin() + offset, message.begin() + end);
++        waiting_ack_ = tx_seq_;
++        for (unsigned attempt = 0; waiting_ack_ && attempt < 3; ++attempt) {
++            if (!send_packet((tx_seq_ << 3) | data_type, payload)) return abandon();
++            const auto deadline = Clock::now() + std::chrono::milliseconds(600);
++            while (waiting_ack_ && Clock::now() < deadline) {
++                if (!poll_uart(25)) return abandon();
++            }
++            if (generation != generation_) return false;
++        }
++        if (waiting_ack_) return abandon();
++    }
++    return true;
++}
++}
+diff --git a/src/native_uart.hpp b/src/native_uart.hpp
+new file mode 100644
+index 0000000..35c964f
+--- /dev/null
++++ b/src/native_uart.hpp
+@@ -0,0 +1,54 @@
++#pragma once
++
++#include <chrono>
++#include <cstdint>
++#include <functional>
++#include <optional>
++#include <vector>
++
++namespace cyberdeck {
++
++// Stop-and-wait PPoUART v1 for the K230's local link. All calls run on the daemon thread.
++class NativeUart {
++public:
++    using Bytes = std::vector<uint8_t>;
++    using EndpointCallback = std::function<void(uint16_t, const Bytes&)>;
++    NativeUart(EndpointCallback callback, std::function<void()> session_lost);
++    ~NativeUart();
++    NativeUart(const NativeUart&) = delete;
++    NativeUart& operator=(const NativeUart&) = delete;
++
++    bool open_uart(const char* path);
++    bool poll_uart(int timeout_ms, int wake_fd = -1);
++    bool verified() const { return verified_; }
++    bool send_message_blocking(uint16_t endpoint, const Bytes& data);
++    bool session_open() const { return state_ == State::Open; }
++
++private:
++    using Clock = std::chrono::steady_clock;
++    enum class State { RequestSent, PeerRequested, Open };
++    bool reset();
++    bool abandon();
++    bool service_timer();
++    bool send_probe();
++    bool send_packet(uint8_t header, const Bytes& payload = {});
++    bool receive_packet(const Bytes& packet);
++    void receive_messages(const Bytes& packet);
++    void discard_session(State state);
++
++    EndpointCallback callback_;
++    std::function<void()> session_lost_;
++    int fd_ = -1;
++    State state_ = State::RequestSent;
++    Clock::time_point retry_at_;
++    Bytes frame_;
++    Bytes stream_;
++    bool discard_frame_ = true;
++    uint8_t rx_seq_ = 0;
++    uint8_t tx_seq_ = 0;
++    std::optional<uint8_t> waiting_ack_;
++    unsigned probe_attempts_ = 0;
++    bool verified_ = false;
++    unsigned generation_ = 0;
++};
++}
+diff --git a/src/net_result_socket.cpp b/src/net_result_socket.cpp
+new file mode 100644
+index 0000000..c933833
+--- /dev/null
++++ b/src/net_result_socket.cpp
+@@ -0,0 +1,138 @@
++#include "net_result_socket.hpp"
++
++#include <algorithm>
++#include <arpa/inet.h>
++#include <cerrno>
++#include <cstddef>
++#include <cstdio>
++#include <cstring>
++#include <sys/stat.h>
++#include <unistd.h>
++#include <utility>
++
++namespace cyberdeck {
++namespace {
++constexpr size_t header_size = 6;
++constexpr size_t max_body_size = 192;
++constexpr size_t delivered_cache = 16;
++
++bool remove_stale_socket(const char* path, const sockaddr_un& address) {
++    struct stat st{};
++    if (lstat(path, &st) < 0) return errno == ENOENT;
++    if (!S_ISSOCK(st.st_mode) || st.st_uid != geteuid()) {
++        errno = EADDRINUSE;
++        return false;
++    }
++    int probe = socket(AF_UNIX, SOCK_DGRAM | SOCK_NONBLOCK | SOCK_CLOEXEC, 0);
++    if (probe < 0) return false;
++    const int rc = connect(probe, reinterpret_cast<const sockaddr*>(&address), sizeof(address));
++    const int error = errno;
++    close(probe);
++    if (rc == 0 || error != ECONNREFUSED) {
++        errno = rc == 0 ? EADDRINUSE : error;
++        return false;
++    }
++    return unlink(path) == 0;
++}
++}
++
++NetResultSocket::NetResultSocket(Transmit transmit) : transmit_(std::move(transmit)) {}
++NetResultSocket::~NetResultSocket() {
++    if (!path_.empty()) unlink(path_.c_str());
++    if (fd_ >= 0) close(fd_);
++}
++
++bool NetResultSocket::listen_at(const char* path) {
++    sockaddr_un address{};
++    address.sun_family = AF_UNIX;
++    if (strlen(path) >= sizeof(address.sun_path)) {
++        errno = ENAMETOOLONG;
++        return false;
++    }
++    strcpy(address.sun_path, path);
++    fd_ = socket(AF_UNIX, SOCK_DGRAM | SOCK_NONBLOCK | SOCK_CLOEXEC, 0);
++    if (fd_ < 0 || !remove_stale_socket(path, address)) return false;
++    const mode_t mask = umask(0177);
++    const int rc = bind(fd_, reinterpret_cast<const sockaddr*>(&address), sizeof(address));
++    umask(mask);
++    if (rc < 0) return false;
++    path_ = path;
++    return true;
++}
++
++void NetResultSocket::reply(const Peer& peer, const std::string& text) {
++    if (sendto(fd_, text.data(), text.size(), MSG_DONTWAIT | MSG_NOSIGNAL,
++               reinterpret_cast<const sockaddr*>(&peer.address), peer.length) < 0) {
++        fprintf(stderr, "Net result reply failed: %s\n", strerror(errno));
++    }
++}
++
++bool NetResultSocket::receive() {
++    uint8_t bytes[header_size + max_body_size];
++    Peer peer;
++    const auto len = recvfrom(fd_, bytes, sizeof(bytes), MSG_TRUNC,
++                              reinterpret_cast<sockaddr*>(&peer.address), &peer.length);
++    if (len < 0) {
++        if (errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR) {
++            perror("Reading net result socket");
++        }
++        return false;
++    }
++    if (peer.length <= offsetof(sockaddr_un, sun_path) || peer.length > sizeof(peer.address)) {
++        fprintf(stderr, "Ignoring net result from unbound sender\n");
++        return true;
++    }
++    uint32_t id = 0;
++    if (len >= 4) memcpy(&id, bytes, sizeof(id));
++    id = ntohl(id);
++    const auto error = [&](const char* reason) {
++        reply(peer, "ERROR " + std::to_string(id) + " " + reason);
++    };
++    if (!id || len < static_cast<ssize_t>(header_size) || len > static_cast<ssize_t>(sizeof(bytes))) {
++        error("invalid-datagram");
++        return true;
++    }
++    const uint16_t status = (static_cast<uint16_t>(bytes[4]) << 8) | bytes[5];
++    if (status < 100 || status > 599) {
++        error("invalid-http-status");
++        return true;
++    }
++    NetResult result{id, status, {bytes + header_size, bytes + len}};
++    const auto previous = std::find_if(delivered_.begin(), delivered_.end(),
++                                       [id](const auto& item) { return item.request_id == id; });
++    if (previous != delivered_.end()) {
++        if (*previous == result) reply(peer, "DELIVERED " + std::to_string(id));
++        else error("id-conflict");
++    } else if (pending_) {
++        if (pending_->result == result) pending_->peer = peer;
++        else error(pending_->result.request_id == id ? "id-conflict" : "busy");
++    } else {
++        const auto now = Clock::now();
++        pending_ = Pending{std::move(result), peer, now + std::chrono::seconds(30), now};
++    }
++    return true;
++}
++
++void NetResultSocket::service(bool radio_ready) {
++    if (fd_ < 0) return;
++    // Keep incoming Unix datagrams from starving UART input.
++    for (unsigned i = 0; i < 4 && receive(); ++i) {}
++    if (!pending_) return;
++    const auto now = Clock::now();
++    const auto id = pending_->result.request_id;
++    if (now >= pending_->deadline) {
++        reply(pending_->peer, "ERROR " + std::to_string(id) + " radio-timeout");
++        fprintf(stderr, "Net result %u expired waiting for nRF ACK\n", id);
++        pending_.reset();
++    } else if (radio_ready && now >= pending_->retry) {
++        if (transmit_(pending_->result)) {
++            delivered_.push_back(std::move(pending_->result));
++            if (delivered_.size() > delivered_cache) delivered_.pop_front();
++            reply(pending_->peer, "DELIVERED " + std::to_string(id));
++            pending_.reset();
++        } else {
++            pending_->retry = Clock::now() + std::chrono::milliseconds(500);
++        }
++    }
++}
++}
+diff --git a/src/net_result_socket.hpp b/src/net_result_socket.hpp
+new file mode 100644
+index 0000000..e95b42d
+--- /dev/null
++++ b/src/net_result_socket.hpp
+@@ -0,0 +1,54 @@
++#pragma once
++
++#include <chrono>
++#include <cstdint>
++#include <deque>
++#include <functional>
++#include <optional>
++#include <string>
++#include <sys/socket.h>
++#include <sys/un.h>
++#include <vector>
++
++namespace cyberdeck {
++struct NetResult {
++    uint32_t request_id;
++    uint16_t http_status;
++    std::vector<uint8_t> body;
++    bool operator==(const NetResult&) const = default;
++};
++
++class NetResultSocket {
++public:
++    using Transmit = std::function<bool(const NetResult&)>;
++    explicit NetResultSocket(Transmit transmit);
++    ~NetResultSocket();
++    NetResultSocket(const NetResultSocket&) = delete;
++    NetResultSocket& operator=(const NetResultSocket&) = delete;
++
++    int fd() const { return fd_; }
++    bool listen_at(const char* path);
++    void service(bool radio_ready);
++
++private:
++    using Clock = std::chrono::steady_clock;
++    struct Peer {
++        sockaddr_un address{};
++        socklen_t length = sizeof(address);
++    };
++    struct Pending {
++        NetResult result;
++        Peer peer;
++        Clock::time_point deadline;
++        Clock::time_point retry;
++    };
++    bool receive();
++    void reply(const Peer& peer, const std::string& text);
++
++    int fd_ = -1;
++    std::string path_;
++    Transmit transmit_;
++    std::optional<Pending> pending_;
++    std::deque<NetResult> delivered_;
++};
++}
+diff --git a/src/pebble/k230_protocol.options b/src/pebble/k230_protocol.options
+index 2aa1b58..0ddbed5 100644
+--- a/src/pebble/k230_protocol.options
++++ b/src/pebble/k230_protocol.options
+@@ -1 +1,2 @@
+ k230.OverlayChunk.pixels max_size:896
++k230.NetResult.body max_size:192
+diff --git a/src/pebble/k230_protocol.proto b/src/pebble/k230_protocol.proto
+index c6106a1..11b7fe4 100644
+--- a/src/pebble/k230_protocol.proto
++++ b/src/pebble/k230_protocol.proto
+@@ -93,7 +93,14 @@ message OverlayClearAll {}
+ message K230ToNrf {
+   oneof msg {
+     Disconnect disconnect = 1;
++    NetResult net_result = 2;
+   }
+ }
+ 
+ message Disconnect {}
++
++message NetResult {
++  required uint32 request_id = 1;
++  required uint32 http_status = 2;
++  required bytes body = 3;
++}

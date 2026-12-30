@@ -219,12 +219,14 @@ TERMINAL=$(dirname "$0")/../terminal
 install -m 0644 "$TERMINAL/tmux.conf" "$ROOTFS/etc/tmux.conf"
 install -m 0644 "$TERMINAL/tmux-login.sh" "$ROOTFS/etc/profile.d/tmux-login.sh"
 install -D -m 0755 "$TERMINAL/autologin" "$ROOTFS/usr/local/sbin/autologin"
-# Time zone, clock and battery from the watch. The daemon of the cyberdeck-service package is
-# replaced by the same version with watch-status/daemon.patch; an upgrade of the package puts its own back.
+# Time zone, clock and battery from the watch, and the native transport: the daemon of the
+# cyberdeck-service package with the patches of watch-status/. It has its own path, so that an
+# upgrade of the package leaves it and the options of runtime-dir.conf together.
 WATCH=$(dirname "$0")/../watch-status
 [ "$(chroot "$ROOTFS" dpkg-query -W -f='${Version}' cyberdeck-service)" = 0.1+cyberdeck.5-1 ] || \
     fail "cyberdeck-service changed: rebuild watch-status/cyberdeck_daemon for it"
-install -m 0755 "$WATCH/cyberdeck_daemon" "$ROOTFS/usr/bin/cyberdeck_daemon"
+install -D -m 0755 "$WATCH/cyberdeck_daemon" \
+    "$ROOTFS/usr/lib/cyberdeck-service-native/cyberdeck_daemon"
 install -m 0755 "$WATCH/cyberdeck-watch-status" "$ROOTFS/usr/lib/cyberdeck-service/"
 install -D -m 0755 "$WATCH/battery" "$ROOTFS/usr/local/bin/battery"
 install -m 0644 "$WATCH"/cyberdeck-watch-status.path "$WATCH"/cyberdeck-watch-status.service \
